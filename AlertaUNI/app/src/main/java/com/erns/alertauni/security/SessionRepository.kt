@@ -14,6 +14,7 @@ import javax.inject.Singleton
 private val Context.dataStore by preferencesDataStore(name = "session_prefs")
 
 @Singleton
+@Deprecated("Usar SharedSessionRepository como fuente de identidad y sesión Supabase.")
 class SessionRepository @Inject constructor(
     @ApplicationContext private val context: Context
 ) {

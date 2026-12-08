@@ -4,5 +4,5 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CommentDto(
-    val post_id:Int
+    val post_id:Long
 )

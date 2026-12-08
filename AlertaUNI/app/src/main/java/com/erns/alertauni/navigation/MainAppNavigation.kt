@@ -12,7 +12,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,39 +36,25 @@ import com.erns.alertauni.screen.post.PostScreen
 
 
 @Composable
-fun MainAppNavigation(navController: NavHostController = rememberNavController()) {
-    val userTypeSelected = remember { mutableStateOf("") }
-    NavHost(
-        navController = navController,
-        startDestination = RouteScreen.Login.route
-    ) {
-        composable(RouteScreen.Login.route) {
-            LoginScreen(
-                onIncompleteProfile = {
-                    navController.navigate(RouteScreen.Profile.route) {
-                        popUpTo(RouteScreen.Login.route) {
-                            inclusive = false
-                        }
-                    }
-                },
-                onLoginSuccess = {userType ->
-                    userTypeSelected.value = userType
-                }
-            )
+fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()) {
+    val state by viewModel.state.collectAsState()
+    when (val current = state) {
+        com.erns.alertauni.security.SharedSessionState.Checking -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator()
         }
-
-        composable(RouteScreen.Profile.route) {
-            ProfileScreen(
-                onCompleteProfile = { userType ->
-                    userTypeSelected.value = userType
+        is com.erns.alertauni.security.SharedSessionState.Authorized -> key(current.user.id) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(current.user.email, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    androidx.compose.material3.TextButton(onClick = {
+                        viewModel.signOut { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                    }) { Text("Cerrar sesión") }
                 }
-            )
+                Box(Modifier.weight(1f)) { MainMenuScreen(current.user.role) }
+            }
         }
-
-    }
-
-    if(userTypeSelected.value.isNotEmpty()){
-        MainMenuScreen(userTypeSelected.value)
+        else -> LoginScreen()
     }
 }
 
@@ -100,9 +88,8 @@ fun MainMenuScreen(userType: String) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            if (currentDestination == RouteScreen.Posts.route ||
-                currentDestination == RouteMainMenu.Courses.route
-            ) {
+            // Enrollment is administrative; only professors create announcements.
+            if (userType == "PROFESSOR" && currentDestination == RouteMainMenu.Posts.route) {
                 FloatingActionButton(
                     shape = CircleShape,
                     onClick = fabAction.value

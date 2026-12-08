@@ -14,16 +14,16 @@ import io.ktor.client.call.body
 import javax.inject.Inject
 
 class AuthDataSource @Inject constructor(
-    private val supabaseClient: SupabaseClient
+    private val supabaseClient: dagger.Lazy<SupabaseClient>
 ) {
     suspend fun callCheckProfileEndpoint(): SupabaseSimpleResponse<UserProfile> {
-        val response = supabaseClient.functions.safeInvoke(ApiConstants.CHECK_PROFILE)
+        val response = supabaseClient.get().functions.safeInvoke(ApiConstants.CHECK_PROFILE)
         return response.body<SupabaseSimpleResponse<UserProfile>>()
     }
 
     suspend fun callUpdateProfileEndpoint(googleAccountRequest: GoogleAccountRequest): SupabaseSimpleResponse<UserProfileResponse> {
         val response =
-            supabaseClient.functions.safeInvoke(ApiConstants.UPDATE_PROFILE, googleAccountRequest)
+            supabaseClient.get().functions.safeInvoke(ApiConstants.UPDATE_PROFILE, googleAccountRequest)
         if (response.status.value in 200..299) {
             return response.body<SupabaseSimpleResponse<UserProfileResponse>>()
         } else {

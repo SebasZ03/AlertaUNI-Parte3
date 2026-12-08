@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class PostEntity(
-    @SerialName("post_id") val id: Int,
+    @SerialName("post_id") val id: Long,
     @SerialName("author_name") val authorName: String? = "",
     @SerialName("author_type") val authorType: Int,
     @SerialName("course_code") val courseCode: String,
@@ -17,5 +17,9 @@ data class PostEntity(
     @SerialName("count_comments") val countComments: Int,
     @SerialName("is_private") val isPrivate: Boolean,
     @SerialName("published") val date: String,
-    @SerialName("receiver_private") val receiverPrivate: String?=""
+    @SerialName("receiver_private") val receiverPrivate: String?="",
+    @SerialName("request_id") val requestId: String = "",
+    @SerialName("course_catalog_id") val courseCatalogId: String = "",
+    @SerialName("author_id") val authorId: String = "",
+    @SerialName("created_at") val createdAt: String = ""
 )

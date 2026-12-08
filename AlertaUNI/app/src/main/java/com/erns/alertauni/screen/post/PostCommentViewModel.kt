@@ -43,7 +43,7 @@ class PostCommentViewModel @Inject constructor(
 
     init {
         loadUserInfo()
-        getComments(_postId.toInt())
+        getComments(_postId.toLong())
     }
 
     private fun loadUserInfo() {
@@ -52,7 +52,7 @@ class PostCommentViewModel @Inject constructor(
         }
     }
 
-    private fun getComments(postId: Int) {
+    private fun getComments(postId: Long) {
         viewModelScope.launch {
             val commentDto = CommentDto(post_id = postId)
 
@@ -80,7 +80,7 @@ class PostCommentViewModel @Inject constructor(
                     _commentState.value = CommentState.Saved
                     val commentEntity = CommentEntity(
                         id = 0, // El ID se asignará en el backend
-                        postId = _postId.toInt(),
+                        postId = _postId.toLong(),
                         authorName = "Tú",
                         content = comment,
                         email = "", // No es necesario para comentarios locales

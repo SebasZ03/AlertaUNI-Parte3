@@ -13,7 +13,7 @@ class CourseDataSource@Inject constructor(
     private val supabaseClient: SupabaseClient
 ) {
     suspend fun callGetCoursesEndpoint(): SupabaseListResponse<CourseCatalogEntity> {
-        val response = supabaseClient.functions.safeInvoke(ApiConstants.GET_COMMENTS,)
+        val response = supabaseClient.functions.safeInvoke(ApiConstants.GET_COURSE_CATALOG,)
         if (response.status.value in 200..299) {
             return response.body<SupabaseListResponse<CourseCatalogEntity>>()
         } else {

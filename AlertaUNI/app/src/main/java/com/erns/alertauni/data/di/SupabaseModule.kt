@@ -1,5 +1,6 @@
 package com.erns.alertauni.data.di
 
+import com.erns.alertauni.BuildConfig
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -8,31 +9,24 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.functions.Functions
 import io.github.jan.supabase.gotrue.Auth
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
 import javax.inject.Singleton
-
 
 @Module
 @InstallIn(SingletonComponent::class)
 object SupabaseModule {
-
-    @Provides
-    @Singleton
+    @Provides @Singleton
     fun provideSupabaseClient(): SupabaseClient {
-        return createSupabaseClient(
-            supabaseUrl = "https://myurl.supabase.co",
-            supabaseKey = "supabase_key"
-        ) {
-//            install(Postgrest)
-//            install(Auth)
-//            install(Realtime)
+        check(BuildConfig.SUPABASE_URL.startsWith("https://") && BuildConfig.SUPABASE_PUBLIC_KEY.isNotBlank()) {
+            "Configura SUPABASE_URL y SUPABASE_PUBLIC_KEY en local.properties."
+        }
+        return createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLIC_KEY) {
             httpEngine = io.ktor.client.engine.okhttp.OkHttp.create()
-            install(Functions) // Add this for Edge Functions
+            install(Functions)
             install(Auth)
-
+            install(Postgrest)
+            install(Realtime)
         }
     }
-
-//    @Provides
-//    @Singleton
-//    fun providePostgrest(client: SupabaseClient): Postgrest = client.postgrest
 }

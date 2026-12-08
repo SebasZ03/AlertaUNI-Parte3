@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1089296354064",
+    "project_id": "alertauni-p3",
+    "storage_bucket": "alertauni-p3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1089296354064:android:20a4521cdf328cf2a7b395",
+        "android_client_info": {
+          "package_name": "com.erns.alertauni"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDRi1Y1RuJSKWto3P8nypLAowAVVhbI3k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

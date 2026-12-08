@@ -1,0 +1,14 @@
+.local/
+**/local.properties
+**/google-services.json
+!AlertaUNI/app/google-services.json
+**/*firebase-adminsdk*.json
+**/.env
+**/.env.local
+!**/.env.example
+**/build/
+**/.gradle/
+**/node_modules/
+**/__pycache__/
+Backend/supabase/.temp/
+supabase/.temp/

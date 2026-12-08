@@ -1,27 +1,27 @@
-project_id = "asbfudrltxymfxwahmiy"
+project_id = "alertauni-parte3"
 
-[functions.service-posts]
-verify_jwt = false
+[auth]
+enable_signup = false
 
-[functions.service-post-add]
-verify_jwt = false
+[auth.email]
+enable_signup = false
 
 [functions.service-check-profile]
-verify_jwt = false
-
-[functions.service-update-profile]
 verify_jwt = false
 
 [functions.service-comment-add]
 verify_jwt = false
 
+[functions.service-comment-add-private]
+verify_jwt = false
+
+[functions.service-comments]
+verify_jwt = false
+
+[functions.service-comment-detail]
+verify_jwt = false
+
 [functions.service-course-catalog]
-verify_jwt = false
-
-[functions.service-student-enrollment]
-verify_jwt = false
-
-[functions.service-find-course-catalog]
 verify_jwt = false
 
 [functions.service-course-enroll]
@@ -30,5 +30,32 @@ verify_jwt = false
 [functions.service-course-student]
 verify_jwt = false
 
+[functions.service-create-account]
+verify_jwt = false
+
+[functions.service-device-register]
+verify_jwt = false
+
+[functions.service-device-unregister]
+verify_jwt = false
+
+[functions.service-find-course-catalog]
+verify_jwt = false
+
+[functions.service-post-add]
+verify_jwt = false
+
+[functions.service-post-detail]
+verify_jwt = false
+
 [functions.service-post-private-add]
+verify_jwt = false
+
+[functions.service-posts]
+verify_jwt = false
+
+[functions.service-student-enrollment]
+verify_jwt = false
+
+[functions.service-update-profile]
 verify_jwt = false

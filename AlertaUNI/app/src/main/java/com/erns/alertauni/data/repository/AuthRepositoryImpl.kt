@@ -16,19 +16,19 @@ import io.github.jan.supabase.gotrue.user.UserInfo
 import javax.inject.Inject
 
 class AuthRepositoryImpl @Inject constructor(
-    private val supabaseClient: SupabaseClient,
+    private val supabaseClient: dagger.Lazy<SupabaseClient>,
     private val authDataSource: AuthDataSource
 ) : AuthRepository {
 
     override suspend fun signInSupaWithGoogle(googleIdToken: String): Result<UserInfo> {
         return try {
-            supabaseClient.auth.signInWith(IDToken) {
+            supabaseClient.get().auth.signInWith(IDToken) {
                 idToken = googleIdToken
                 provider = Google
             }
             // 2. If it didn't throw an error, your session is now active!
             // Grab the fully parsed user details profile (ID, email, metadata, etc.)
-            val user = supabaseClient.auth.currentUserOrNull()
+            val user = supabaseClient.get().auth.currentUserOrNull()
                 ?: throw Exception("Session created, but user data is missing")
             Result.success(user)
         } catch (e: Exception) {

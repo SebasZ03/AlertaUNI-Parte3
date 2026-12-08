@@ -15,4 +15,8 @@ object ApiConstants {
     const val FIND_COURSE_CATALOG= "service-find-course-catalog"
     const val COURSE_ENROLL= "service-course-enroll"
     const val COURSE_STUDENT= "service-course-student"
+    const val GET_POST_DETAIL = "service-post-detail"
+    const val GET_COMMENT_DETAIL = "service-comment-detail"
+    const val REGISTER_DEVICE = "service-device-register"
+    const val UNREGISTER_DEVICE = "service-device-unregister"
 }

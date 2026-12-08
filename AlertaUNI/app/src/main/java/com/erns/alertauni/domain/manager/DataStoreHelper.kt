@@ -162,4 +162,33 @@ class DataStoreHelper @Inject constructor(
             preferences[REMEMBER_ME] ?: false
         }.first()
     }
+
+    // Tokens stay in Supabase Auth's session storage, never in this profile cache.
+    suspend fun saveActiveUser(id: String, email: String, firstname: String, surname: String, role: String) {
+        dataStore.edit {
+            it[USER_UID_KEY] = id
+            it[USER_EMAIL] = email
+            it[USER_FIRSTNAME] = firstname
+            it[USER_SURNAME] = surname
+            it[USER_TYPE] = role
+            it.remove(SESSION_TOKEN_KEY)
+        }
+    }
+
+    suspend fun clearAccount() {
+        dataStore.edit {
+            listOf(USER_UID_KEY, USER_EMAIL, USER_FIRSTNAME, USER_SURNAME, USER_TYPE,
+                SESSION_TOKEN_KEY, GOOGLE_TOKEN_KEY).forEach { key -> it.remove(key) }
+        }
+    }
+
+    suspend fun installationId(): String {
+        val key = stringPreferencesKey("INSTALLATION_ID")
+        var value = ""
+        dataStore.edit {
+            value = it[key] ?: java.util.UUID.randomUUID().toString()
+            it[key] = value
+        }
+        return value
+    }
 }

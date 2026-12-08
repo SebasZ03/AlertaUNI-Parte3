@@ -27,7 +27,6 @@ class MiFirebaseService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        Log.d("FCM", "Nuevo token: $token")
         CoroutineScope(Dispatchers.IO).launch {
             dataStoreHelper.saveFCMToken(token)
         }
@@ -46,8 +45,6 @@ class MiFirebaseService : FirebaseMessagingService() {
                 mostrarNotificacion(titulo, mensaje)
                 saveNotificationToDatabase(titulo, mensaje, fechahora)
 
-                Log.d("FCM", "Mensaje: $mensaje")
-                Log.d("FCM", "FechaHora: $fechahora")
             } catch (e: Exception) {
                 Log.e("FCM", "Error parseando JSON de notificación", e)
                 mostrarNotificacion(titulo, body)
@@ -58,7 +55,7 @@ class MiFirebaseService : FirebaseMessagingService() {
     }
 
     private fun mostrarNotificacion(titulo: String, mensaje: String) {
-        val canalId = "moodle_notificaciones"
+        val canalId = NotificationContract.CHANNEL_ID
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
         // Build.VERSION_CODES.O is 26, minSdk is 28, so this is always true but good to keep for clarity 
@@ -66,7 +63,7 @@ class MiFirebaseService : FirebaseMessagingService() {
         // The lint says "SDK_INT is always >= 28".
         val canal = NotificationChannel(
             canalId,
-            "Actualizaciones Moodle",
+            NotificationContract.CHANNEL_NAME,
             NotificationManager.IMPORTANCE_HIGH
         )
         manager.createNotificationChannel(canal)
@@ -74,7 +71,7 @@ class MiFirebaseService : FirebaseMessagingService() {
         val notificacion = NotificationCompat.Builder(this, canalId)
             .setContentTitle(titulo)
             .setContentText(mensaje)
-            .setSmallIcon(R.drawable.ic_launcher_background) // usa tu ícono
+            .setSmallIcon(R.drawable.ic_stat_announcement)
             .setAutoCancel(true)
             .build()
 

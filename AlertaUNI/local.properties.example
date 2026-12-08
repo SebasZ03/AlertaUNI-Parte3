@@ -1,0 +1,7 @@
+# Copia a local.properties (ignorado por Git). Valores públicos del proyecto real.
+# Usa barras / para sdk.dir en Windows. No incluyas comillas.
+sdk.dir=C:/Users/Usuario/AppData/Local/Android/Sdk
+SUPABASE_URL=https://TU_PROJECT_REF.supabase.co
+SUPABASE_PUBLIC_KEY=TU_CLAVE_PUBLICA_PUBLISHABLE_O_ANON
+# Opcional: habilita el botón Google después de configurar OAuth en Supabase.
+GOOGLE_WEB_CLIENT_ID=

@@ -1,12 +1,33 @@
+import java.util.Properties
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("com.google.gms.google-services")
     id("kotlin-kapt")
     alias(libs.plugins.dagger.hilt)
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+val localConfig = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val sharedConfig = Properties().apply {
+    rootProject.file("config/backend.properties").inputStream().use { load(it) }
+}
+fun appConfig(name: String): String = providers.gradleProperty(name).orNull
+    ?: System.getenv(name) ?: localConfig.getProperty(name) ?: sharedConfig.getProperty(name, "")
+fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+val publicKey = appConfig("SUPABASE_PUBLIC_KEY")
+val legacyPayload = runCatching { String(Base64.getUrlDecoder().decode(publicKey.split('.')[1])) }.getOrDefault("")
+check(!publicKey.startsWith("sb_secret_") && !legacyPayload.contains("service_role")) {
+    "SUPABASE_PUBLIC_KEY debe ser publishable/anon; nunca una clave administrativa."
+}
+val firebaseConfigured = file("google-services.json").exists()
+if (firebaseConfigured) apply(plugin = "com.google.gms.google-services")
+else logger.warn("FCM pendiente: falta app/google-services.json. No se usara una configuracion simulada.")
 
 android {
     namespace = "com.erns.alertauni"
@@ -18,6 +39,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "SUPABASE_URL", quoted(appConfig("SUPABASE_URL")))
+        buildConfigField("String", "SUPABASE_PUBLIC_KEY", quoted(publicKey))
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(appConfig("GOOGLE_WEB_CLIENT_ID")))
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -40,6 +64,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     sourceSets {
         getByName("main") {

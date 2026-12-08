@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class PostAddResponse(
-    val post_id:Int,
+    val post_id:Long,
     val created_at:String
 )
