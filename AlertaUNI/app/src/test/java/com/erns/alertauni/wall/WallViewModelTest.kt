@@ -1,5 +1,6 @@
 package com.erns.alertauni.wall
 
+import androidx.lifecycle.SavedStateHandle
 import com.erns.alertauni.data.local.LocalPendingPost
 import com.erns.alertauni.data.local.PendingState
 import com.erns.alertauni.data.model.StudentEntity
@@ -7,6 +8,7 @@ import com.erns.alertauni.data.remote.PostRealtimeEvent
 import com.erns.alertauni.screen.wall.LiveStatus
 import com.erns.alertauni.screen.wall.WallItem
 import com.erns.alertauni.screen.wall.WallStatus
+import com.erns.alertauni.screen.wall.VisibilityFilter
 import com.erns.alertauni.screen.wall.WallViewModel
 import com.erns.alertauni.screen.wall.visibilityLabel
 import kotlinx.coroutines.CompletableDeferred
@@ -46,7 +48,8 @@ class WallViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = WallViewModel(user, posts, students, realtime, pending)
+    private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) =
+        WallViewModel(saved, user, posts, students, realtime, pending)
 
     private fun WallViewModel.keys() = uiState.value.items.map { it.key }
 
@@ -237,5 +240,58 @@ class WallViewModelTest {
         assertEquals("Privado · para Ana Pérez", visibilityLabel(item.post, PROFESSOR.id, vm.uiState.value.recipientNames))
         assertEquals("Privado · dirigido a ti", visibilityLabel(item.post, OTHER_STUDENT, emptyMap()))
         assertEquals("Público · todo el curso", visibilityLabel(post(2), PROFESSOR.id, emptyMap()))
+    }
+
+    @Test
+    fun `filtros reducen la lista visible sin consultar al servidor`() = runTest(dispatcher) {
+        val vm = ready(post(1, course = "C1"), post(2, course = "C2", isPrivate = true, receiver = OTHER_STUDENT), post(3, course = "C2"))
+        vm.onVisibilityChange(VisibilityFilter.PRIVATE)
+        runCurrent()
+        assertEquals(listOf("post-2"), vm.screen.value.visibleItems.map { it.key })
+        vm.onVisibilityChange(VisibilityFilter.ALL)
+        vm.onCourseSelected("C2")
+        vm.onQueryChange("anuncio 3")
+        runCurrent()
+        assertEquals(listOf("post-3"), vm.screen.value.visibleItems.map { it.key })
+        assertEquals(listOf("C1", "C2"), vm.screen.value.courseOptions.map { it.courseCatalogId })
+        assertEquals(1, posts.getPostsCalls)
+
+        vm.onQueryChange("no existe")
+        runCurrent()
+        assertTrue(vm.screen.value.noResults)
+        vm.clearFilters()
+        runCurrent()
+        assertEquals(3, vm.screen.value.visibleItems.size)
+    }
+
+    @Test
+    fun `un anuncio nuevo respeta los filtros activos`() = runTest(dispatcher) {
+        val vm = ready(post(1))
+        vm.onVisibilityChange(VisibilityFilter.PRIVATE)
+        posts.details[9] = post(9, "2026-12-09T12:00:00.000000Z")
+        realtime.send(PROFESSOR.id, PostRealtimeEvent.Inserted(record(9)))
+        runCurrent()
+        assertEquals(listOf("post-9", "post-1"), vm.keys())
+        assertTrue(vm.screen.value.visibleItems.isEmpty())
+    }
+
+    @Test
+    fun `filtros se restauran tras recrear el proceso`() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val first = viewModel(saved)
+        first.onQueryChange("examen")
+        first.onVisibilityChange(VisibilityFilter.PUBLIC)
+        val restored = viewModel(saved)
+        assertEquals("examen", restored.filters.value.query)
+        assertEquals(VisibilityFilter.PUBLIC, restored.filters.value.visibility)
+    }
+
+    @Test
+    fun `cambio de cuenta limpia los filtros`() = runTest(dispatcher) {
+        val vm = ready(post(1))
+        vm.onQueryChange("algo")
+        user.state.value = STUDENT
+        runCurrent()
+        assertEquals("", vm.filters.value.query)
     }
 }

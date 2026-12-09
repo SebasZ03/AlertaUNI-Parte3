@@ -1,6 +1,8 @@
 package com.erns.alertauni.screen.wall
 
 import android.util.Log
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.erns.alertauni.data.local.LocalPendingPost
@@ -23,7 +25,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
@@ -39,6 +44,7 @@ sealed interface WallStatus {
 /** Estado del canal de actualización automática, visible para el usuario. */
 enum class LiveStatus { CONNECTING, LIVE, OFFLINE }
 
+@Immutable
 data class WallUiState(
     val userId: String? = null,
     val userName: String = "",
@@ -51,6 +57,18 @@ data class WallUiState(
 ) {
     /** Lista vacía válida: distinta de un error de red. */
     val isEmpty: Boolean get() = status == WallStatus.Ready && items.isEmpty()
+}
+
+/** Lo que pinta la pantalla: estado del muro + filtros locales ya aplicados. */
+@Immutable
+data class WallScreenState(
+    val wall: WallUiState = WallUiState(),
+    val filters: WallFilters = WallFilters(),
+    val visibleItems: List<WallItem> = emptyList(),
+    val courseOptions: List<CourseOption> = emptyList()
+) {
+    /** Hay anuncios, pero ninguno coincide con la búsqueda o los filtros. */
+    val noResults: Boolean get() = filters.isActive && visibleItems.isEmpty() && wall.items.isNotEmpty()
 }
 
 /**
@@ -71,6 +89,7 @@ data class WallUiState(
  */
 @HiltViewModel
 class WallViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     private val activeUser: ActiveUserSource,
     private val postRepository: PostRepository,
     private val studentRepository: StudentRepository,
@@ -81,12 +100,27 @@ class WallViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(WallUiState())
     val uiState: StateFlow<WallUiState> = _uiState.asStateFlow()
 
+    /** Filtros guardados en SavedStateHandle: sobreviven a rotación y muerte de proceso. */
+    private val _filters = MutableStateFlow(restoreFilters())
+    val filters: StateFlow<WallFilters> = _filters.asStateFlow()
+
+    /** Filtrado en el ViewModel (no en la composición): se recalcula solo si cambian datos o filtros. */
+    val screen: StateFlow<WallScreenState> = combine(_uiState, _filters) { wall, filters ->
+        WallScreenState(
+            wall = wall,
+            filters = filters,
+            visibleItems = WallFilter.apply(wall.items, filters, wall.recipientNames),
+            courseOptions = WallFilter.courseOptions(wall.items)
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, WallScreenState())
+
     private var session: WallSession? = null
 
     init {
         viewModelScope.launch {
             activeUser.user.distinctUntilChangedBy { it?.id }.collectLatest { user ->
                 session = null
+                if (_uiState.value.userId != null && _uiState.value.userId != user?.id) updateFilters { WallFilters() }
                 // Nunca mostrar anuncios de la cuenta anterior.
                 _uiState.value = WallUiState(
                     userId = user?.id,
@@ -106,6 +140,26 @@ class WallViewModel @Inject constructor(
     fun retry() {
         session?.startSync(reason = "reintento")
     }
+
+    fun onQueryChange(query: String) = updateFilters { it.copy(query = query.take(MAX_QUERY)) }
+    fun onVisibilityChange(visibility: VisibilityFilter) = updateFilters { it.copy(visibility = visibility) }
+    fun onCourseSelected(courseCatalogId: String?) = updateFilters { it.copy(courseCatalogId = courseCatalogId) }
+    fun clearFilters() = updateFilters { WallFilters() }
+
+    private fun updateFilters(change: (WallFilters) -> WallFilters) {
+        val next = change(_filters.value)
+        _filters.value = next
+        savedStateHandle[KEY_QUERY] = next.query
+        savedStateHandle[KEY_VISIBILITY] = next.visibility.name
+        savedStateHandle[KEY_COURSE] = next.courseCatalogId
+    }
+
+    private fun restoreFilters() = WallFilters(
+        query = savedStateHandle.get<String>(KEY_QUERY).orEmpty(),
+        visibility = savedStateHandle.get<String>(KEY_VISIBILITY)
+            ?.let { runCatching { VisibilityFilter.valueOf(it) }.getOrNull() } ?: VisibilityFilter.ALL,
+        courseCatalogId = savedStateHandle.get<String>(KEY_COURSE)
+    )
 
     private inner class WallSession(val user: SessionUser, val scope: CoroutineScope) {
         private var confirmed: Map<Long, PostEntity> = emptyMap()
@@ -275,6 +329,10 @@ class WallViewModel @Inject constructor(
         const val REQUEST_TAG = "WallRequests"
         const val ROLE_PROFESSOR = "PROFESSOR"
         const val SUBSCRIBE_TIMEOUT_MS = 8_000L
+        const val MAX_QUERY = 100
+        const val KEY_QUERY = "wall_query"
+        const val KEY_VISIBILITY = "wall_visibility"
+        const val KEY_COURSE = "wall_course"
         val RECONNECT_DELAYS_MS = longArrayOf(2_000, 5_000, 15_000, 30_000)
     }
 }
