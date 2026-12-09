@@ -98,3 +98,80 @@ Cada autor entrega sus cambios de UI y servicios, pruebas y documentación.
 El integrante 5 consolida y revisa. Los integrantes 1–4 no modifican la base remota ni su configuración.
 Las decisiones comunes ya están definidas; el 5 resuelve cualquier carencia y aplica
 migraciones adicionales cuando corresponde. Room local del 1 pertenece a su módulo.
+
+## Módulo 2: muros, detalle y cursos
+
+**Ambos perfiles.** El muro (`screen/post/PostScreen.kt` + `screen/wall/`) es el mismo
+para docente y estudiante; el servidor decide qué anuncios ve cada uno (RLS en
+`service-posts`). Cada tarjeta muestra el curso, el título, la fecha de publicación en la
+hora local, la visibilidad y el autor. En los privados se indica el destinatario:
+«dirigido a ti» para el estudiante y el nombre del estudiante para el docente. Ese nombre
+se resuelve con `service-course-student`, con una consulta por curso. Tocar la tarjeta
+abre el detalle; el botón de comentarios abre la ruta `comment/{postId}` del integrante 3.
+El muro nunca descarga conversaciones.
+
+**Cursos.** `StudentCourseScreen` lista los cursos de `service-student-enrollment`: las
+matrículas reales del estudiante o los cursos asignados al docente. La matrícula es
+administrativa, así que el diálogo de búsqueda e inscripción por código está desactivado.
+
+**Carga y actualización automática** (`WallViewModel`):
+
+1. Se reacciona a `SharedSessionRepository.state` a través de `ActiveUserSource`. Cada
+   cambio de cuenta cancela el canal, las consultas y el estado anterior (`collectLatest`).
+2. Se abre **un** canal Realtime sobre `public.post` por usuario, sin filtro por curso: un
+   usuario puede tener varios cursos y la RLS `post_read` ya limita las filas, incluidos
+   los privados. Con el canal unido se pide `GET_POSTS` **una sola vez**. Los eventos que
+   llegan durante esa descarga quedan en un búfer y se aplican después, fusionados por
+   `post_id`.
+3. `INSERT` → `GET_POST_DETAIL` **solo de ese ID**, nunca la lista completa. Un evento
+   repetido o ya incluido en la descarga inicial no duplica la tarjeta. Un 404 (privado
+   ajeno) se ignora.
+4. `UPDATE` → se actualiza `count_comments` con `comment_count` del registro crudo. La
+   fecha no cambia y el anuncio no sube de posición.
+5. Si el canal se interrumpe, al volver a unirse se descarga el muro una vez para
+   recuperar los eventos perdidos. Si el canal no se une en 8 s, se carga igual y el aviso
+   del muro indica que no hay conexión en vivo.
+6. Orden: fecha remota descendente y, a igual fecha, `post_id` descendente.
+
+**Pendientes del integrante 1.** `PendingPostSource` (hoy `NoPendingPostSource`) entrega
+los pendientes por dueño. Se muestran con su fecha local como «aún no publicado» y
+desaparecen cuando llega el anuncio confirmado con el mismo `request_id`. Para conectar
+Room basta con cambiar el enlace en `data/di/WallModule.kt`.
+
+**Apertura por ID (integrante 4).** El receptor llama a
+`PendingPostDestination.offer(postId)`. `MainActivity` ya lee el extra
+`NotificationContract.EXTRA_POST_ID`. El menú principal solo existe con sesión, así que el
+destino espera al login y luego abre `post/{postId}`. Un privado ajeno o inexistente
+muestra «Anuncio no disponible».
+
+**Estados de pantalla.** Muro, detalle y cursos distinguen carga, lista vacía válida, error
+con «Reintentar» y datos. Si ya hay anuncios en pantalla, un error de resincronización se
+muestra como aviso sobre la lista.
+
+**Compose.**
+- `LaunchedEffect(pendingPostId)` navega una vez por cada destino recibido.
+- `LaunchedEffect(firstKey)` lleva la lista al inicio solo cuando llega un anuncio nuevo
+  arriba.
+- `SideEffect` publica la acción vigente del FAB en el `Scaffold` externo, sin red ni
+  escrituras.
+- La suscripción vive en el ViewModel, no en la composición, así que recomponer no crea
+  consultas ni canales.
+
+**Evidencia de consultas.** En Logcat, filtrar por la etiqueta `WallRequests`: aparece un
+`GET_POSTS (carga inicial)` y, por cada anuncio nuevo, solo
+`GET_POST_DETAIL post_id=… (INSERT en vivo, sin GET_POSTS)`.
+
+**Pruebas.** `./gradlew :app:testDebugUnitTest` (`app/src/test/.../wall/`) cubre:
+
+- orden y desempate;
+- eventos durante la carga inicial sin pérdidas ni duplicados;
+- eventos repetidos;
+- contador sin recargar;
+- pendiente convertido en un único anuncio confirmado;
+- cambio de cuenta y cierre de sesión sin canales acumulados;
+- reconexión;
+- detalle autorizado o rechazado;
+- cursos vacíos, con error y con datos.
+
+Las pruebas con dos sesiones reales y Realtime alojado se hacen en dispositivo con las
+cuentas del integrante 2.
