@@ -1,40 +1,58 @@
 package com.erns.alertauni.screen.wall
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.erns.alertauni.R
 import com.erns.alertauni.data.local.PendingState
 import com.erns.alertauni.data.model.PostEntity
 import com.erns.alertauni.ui.theme.MyBorderColor
+import com.erns.alertauni.ui.theme.MyForegroundColor
 import com.erns.alertauni.ui.theme.MyMutedColor
 import com.erns.alertauni.ui.theme.MyMutedForegroundColor
 import com.erns.alertauni.ui.theme.MyPrimaryColor
+import com.erns.alertauni.ui.theme.MySecondaryColor
 import com.erns.alertauni.ui.theme.MySurfaceColor
+
+/**
+ * Colores del módulo. Se fija también el color del contenido: el tema usa color dinámico y
+ * modo oscuro, y sin esto el texto saldría claro sobre las tarjetas blancas de la app.
+ */
+object WallColors {
+    val Background = Color(0xFFF1F5F9)
+    val Private = Color(0xFFB45309)
+    val PrivateContainer = Color(0xFFFEF3C7)
+    val Error = Color(0xFFB91C1C)
+    val Live = Color(0xFF15803D)
+    val Text = MyForegroundColor
+    val Muted = MyMutedForegroundColor
+}
 
 /** Texto de visibilidad sin ambigüedad sobre quién recibe un privado. */
 fun visibilityLabel(
@@ -52,125 +70,163 @@ fun visibilityLabel(
 }
 
 @Composable
-fun CourseChip(code: String, name: String?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+fun CourseChip(code: String, modifier: Modifier = Modifier) {
+    Surface(color = MySecondaryColor, contentColor = MyPrimaryColor, shape = RoundedCornerShape(6.dp), modifier = modifier) {
         Text(
             text = code,
-            color = MyMutedForegroundColor,
-            fontSize = 13.sp,
-            modifier = Modifier
-                .background(MyMutedColor, RoundedCornerShape(4.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp)
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
-        if (!name.isNullOrBlank()) {
-            Text(
-                text = name,
-                color = MyMutedForegroundColor,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 6.dp)
-            )
-        }
     }
 }
 
 @Composable
-fun VisibilityRow(isPrivate: Boolean, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(
-            imageVector = if (isPrivate) Icons.Outlined.Lock else Icons.Outlined.Notifications,
-            contentDescription = null,
-            tint = if (isPrivate) Color(0xFFB45309) else MyMutedForegroundColor
-        )
-        Text(label, fontSize = 13.sp, color = if (isPrivate) Color(0xFFB45309) else MyMutedForegroundColor)
+fun VisibilityIcon(isPrivate: Boolean, modifier: Modifier = Modifier) {
+    if (isPrivate) {
+        Icon(Icons.Outlined.Lock, contentDescription = null, tint = WallColors.Private, modifier = modifier.size(16.dp))
+    } else {
+        Icon(painterResource(R.drawable.ic_wall_groups_24), contentDescription = null, tint = MyPrimaryColor, modifier = modifier.size(16.dp))
     }
 }
 
+/**
+ * Tarjeta de anuncio confirmado. Altura según contenido (sin alto fijo), cabecera en una
+ * sola fila que se recorta con elipsis en pantallas angostas y toda la tarjeta tocable.
+ */
 @Composable
 fun ConfirmedPostCard(
     item: WallItem.Confirmed,
     visibility: String,
+    isMine: Boolean,
     onOpenDetail: (Long) -> Unit,
-    onOpenComments: (Long) -> Unit
+    onOpenComments: (Long) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val post = item.post
+    // La fecha formateada se recuerda por instante: no se reformatea en cada recomposición.
+    val date = remember(item.publishedAt) { WallFormat.date(item.publishedAt) }
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-            .clickable { onOpenDetail(post.id) },
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        colors = CardDefaults.cardColors(containerColor = MySurfaceColor)
+        onClick = { onOpenDetail(post.id) },
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = MySurfaceColor, contentColor = WallColors.Text)
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { CourseChip(post.courseCode, post.courseName) }
-                Text(WallFormat.date(item.publishedAt), fontSize = 13.sp, color = MyMutedForegroundColor)
+                CourseChip(post.courseCode)
+                Spacer(Modifier.width(8.dp))
+                VisibilityIcon(post.isPrivate)
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = visibility,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (post.isPrivate) WallColors.Private else WallColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(date, style = MaterialTheme.typography.labelMedium, color = WallColors.Muted, maxLines = 1)
             }
-            VisibilityRow(post.isPrivate, visibility)
-            Text(post.title, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(post.content, fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.fillMaxWidth().height(1.dp).background(MyBorderColor))
+            Text(
+                post.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                post.content,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = post.authorName?.takeIf { it.isNotBlank() } ?: "Docente del curso",
-                    color = MyMutedForegroundColor,
-                    fontSize = 14.sp,
-                    modifier = Modifier.weight(1f),
+                    text = when {
+                        isMine -> "Publicado por ti"
+                        else -> post.authorName?.takeIf { it.isNotBlank() } ?: "Docente del curso"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WallColors.Muted,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                CommentsButton(post, onOpenComments)
+                CommentsPill(post, onOpenComments)
             }
         }
     }
 }
 
+/** Acceso a la conversación (integrante 3). Área táctil de 48 dp mínimo. */
 @Composable
-fun CommentsButton(post: PostEntity, onOpenComments: (Long) -> Unit) {
-    if (!post.allowComments && post.countComments == 0) {
-        Text("Comentarios desactivados", fontSize = 13.sp, color = MyMutedForegroundColor)
+fun CommentsPill(post: PostEntity, onOpenComments: (Long) -> Unit) {
+    val count = post.countComments
+    val label = if (count == 1) "1 comentario" else "$count comentarios"
+    if (!post.allowComments && count == 0) {
+        Text(
+            "Sin comentarios",
+            style = MaterialTheme.typography.labelMedium,
+            color = WallColors.Muted,
+            modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 14.dp)
+        )
         return
     }
-    TextButton(onClick = { onOpenComments(post.id) }) {
-        Icon(
-            painter = painterResource(id = R.drawable.outline_chat_bubble_outline_24),
-            contentDescription = null,
-            tint = MyPrimaryColor
-        )
-        Text(
-            text = " ${post.countComments} " + if (post.countComments == 1) "comentario" else "comentarios",
-            color = MyPrimaryColor,
-            fontWeight = FontWeight.Bold
-        )
+    Surface(
+        onClick = { onOpenComments(post.id) },
+        color = Color.Transparent,
+        contentColor = MyPrimaryColor,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .semantics { contentDescription = "Ver $label" }
+    ) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = MySecondaryColor, contentColor = MyPrimaryColor, shape = RoundedCornerShape(50)) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(painterResource(R.drawable.outline_chat_bubble_outline_24), null, Modifier.size(16.dp))
+                    Text(count.toString(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
 
 /** Pendiente local: nunca se presenta como publicado ni ofrece comentarios. */
 @Composable
-fun PendingPostCard(item: WallItem.Pending) {
+fun PendingPostCard(item: WallItem.Pending, modifier: Modifier = Modifier) {
     val pending = item.pending
     val (label, color) = when (item.state) {
         PendingState.DRAFT_SENDING -> "Enviando…" to MyPrimaryColor
-        PendingState.WAITING_NETWORK -> "Pendiente: se enviará al recuperar conexión" to Color(0xFFB45309)
-        PendingState.FAILED -> "No se pudo enviar" to Color(0xFFB91C1C)
+        PendingState.WAITING_NETWORK -> "Esperando conexión" to WallColors.Private
+        PendingState.FAILED -> "No se pudo enviar" to WallColors.Error
     }
+    val date = remember(item.localCreatedAt) { WallFormat.date(item.localCreatedAt) }
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = MyMutedColor)
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MyBorderColor),
+        colors = CardDefaults.cardColors(containerColor = MyMutedColor, contentColor = WallColors.Text)
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { CourseChip(pending.courseCode, null) }
-                Text(label, fontSize = 13.sp, color = color, fontWeight = FontWeight.Bold)
+                CourseChip(pending.courseCode)
+                Spacer(Modifier.weight(1f))
+                Text(label, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
             }
-            Text(pending.title, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(pending.content, fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(pending.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(pending.content, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(
-                "Creado en este dispositivo: ${WallFormat.date(item.localCreatedAt)} (aún no publicado)",
-                fontSize = 12.sp,
-                color = MyMutedForegroundColor
+                "Creado en este dispositivo · $date · aún no publicado",
+                style = MaterialTheme.typography.bodySmall,
+                color = WallColors.Muted
             )
         }
     }

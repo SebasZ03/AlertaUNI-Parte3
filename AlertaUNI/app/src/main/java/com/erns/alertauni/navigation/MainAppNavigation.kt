@@ -1,10 +1,9 @@
 package com.erns.alertauni.navigation
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -102,15 +101,12 @@ fun MainMenuScreen(userType: String) {
         floatingActionButton = {
             // Enrollment is administrative; only professors create announcements.
             if (userType == "PROFESSOR" && currentDestination == RouteMainMenu.Posts.route) {
-                FloatingActionButton(
-                    shape = CircleShape,
-                    onClick = fabAction.value
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add",
-                    )
-                }
+                // Botón con texto: un «+» circular sin etiqueta era ambiguo para el docente.
+                ExtendedFloatingActionButton(
+                    onClick = fabAction.value,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("Crear anuncio") }
+                )
             }
         },
         bottomBar = {

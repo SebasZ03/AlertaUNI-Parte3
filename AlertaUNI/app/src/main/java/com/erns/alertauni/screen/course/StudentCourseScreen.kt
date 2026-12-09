@@ -2,16 +2,23 @@ package com.erns.alertauni.screen.course
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -19,16 +26,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.erns.alertauni.data.model.StudentEnrollment
+import com.erns.alertauni.screen.common.AppTopBar
 import com.erns.alertauni.screen.common.LoadingState
 import com.erns.alertauni.screen.common.MessageState
-import com.erns.alertauni.screen.common.SearchBoxComponent
-import com.erns.alertauni.ui.theme.MyMutedColor
-import com.erns.alertauni.ui.theme.MyMutedForegroundColor
-import com.erns.alertauni.ui.theme.MySecondaryColor
+import com.erns.alertauni.screen.wall.CourseChip
+import com.erns.alertauni.screen.wall.WallColors
+import com.erns.alertauni.ui.theme.MyBorderColor
 import com.erns.alertauni.ui.theme.MySurfaceColor
 
 /**
@@ -41,28 +48,41 @@ import com.erns.alertauni.ui.theme.MySurfaceColor
 @Composable
 fun StudentCourseScreen(viewModel: CourseViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
-    val title = if (state.isProfessor) "Cursos asignados" else "Mis cursos"
+    val count = state.courses.size
 
-    Column(Modifier.fillMaxSize().background(MySecondaryColor)) {
-        SearchBoxComponent(state.userName, title)
-        when (val status = state.status) {
-            CourseViewModel.CoursesStatus.Loading -> LoadingState()
-            is CourseViewModel.CoursesStatus.Error -> MessageState(
-                title = "Error de carga",
-                message = status.message,
-                actionLabel = "Reintentar",
-                onAction = viewModel::retry
-            )
-            CourseViewModel.CoursesStatus.Ready -> if (state.isEmpty) {
-                MessageState(
-                    title = "Sin cursos",
-                    message = if (state.isProfessor) "No tienes cursos asignados este semestre."
-                    else "Aún no estás matriculado en ningún curso. La matrícula la registra la administración."
+    Column(Modifier.fillMaxSize().background(WallColors.Background)) {
+        AppTopBar(
+            title = if (state.isProfessor) "Cursos asignados" else "Mis cursos",
+            subtitle = if (state.status == CourseViewModel.CoursesStatus.Ready && count > 0)
+                "$count curso${if (count == 1) "" else "s"} · ${state.courses.first().semester}" else null
+        )
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (val status = state.status) {
+                CourseViewModel.CoursesStatus.Loading -> LoadingState("Cargando cursos…")
+                is CourseViewModel.CoursesStatus.Error -> MessageState(
+                    title = "No se pudieron cargar los cursos",
+                    message = status.message,
+                    actionLabel = "Reintentar",
+                    onAction = viewModel::retry
                 )
-            } else {
-                LazyColumn {
-                    items(state.courses, key = { it.course_catalog_id }) { course ->
-                        CourseCard(course, showProfessor = !state.isProfessor)
+                CourseViewModel.CoursesStatus.Ready -> if (state.isEmpty) {
+                    MessageState(
+                        title = "Sin cursos",
+                        message = if (state.isProfessor) "No tienes cursos asignados este semestre."
+                        else "Aún no estás matriculado en ningún curso. La matrícula la registra la administración."
+                    )
+                } else {
+                    // Una columna en teléfonos; dos o más en horizontal o tabletas.
+                    LazyVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Adaptive(minSize = 300.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(12.dp),
+                        verticalItemSpacing = 10.dp,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(state.courses, key = { it.course_catalog_id }, contentType = { "course" }) { course ->
+                            CourseCard(course, showProfessor = !state.isProfessor)
+                        }
                     }
                 }
             }
@@ -73,38 +93,48 @@ fun StudentCourseScreen(viewModel: CourseViewModel = hiltViewModel()) {
 @Composable
 private fun CourseCard(course: StudentEnrollment, showProfessor: Boolean) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MySurfaceColor)
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = MySurfaceColor, contentColor = WallColors.Text)
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                CourseChip(course.courseCode)
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = course.courseCode,
-                    color = MyMutedForegroundColor,
-                    fontSize = 14.sp,
-                    modifier = Modifier
-                        .background(MyMutedColor, RoundedCornerShape(4.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-                Text(
-                    text = "Semestre ${course.semester}",
-                    color = MyMutedForegroundColor,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(start = 8.dp)
+                    "Grupo ${course.groupType} · ${course.courseType}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = WallColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
             }
-            Text(course.courseName, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Tipo ${course.courseType} · Grupo ${course.groupType}",
-                color = MyMutedForegroundColor, fontSize = 15.sp
+                course.courseName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             if (showProfessor) {
+                HorizontalDivider(color = MyBorderColor)
                 Text(
                     "Docente: ${course.firstname} ${course.surname}",
-                    color = MyMutedForegroundColor, fontSize = 15.sp
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Text(course.email, color = MyMutedForegroundColor, fontSize = 14.sp)
+                Text(
+                    course.email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WallColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Text("Semestre ${course.semester}", style = MaterialTheme.typography.bodySmall, color = WallColors.Muted)
             }
         }
     }
