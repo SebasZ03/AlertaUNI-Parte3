@@ -144,6 +144,19 @@ Room basta con cambiar el enlace en `data/di/WallModule.kt`.
 destino espera al login y luego abre `post/{postId}`. Un privado ajeno o inexistente
 muestra «Anuncio no disponible».
 
+**Búsqueda, filtros y diseño adaptable.**
+- La búsqueda y los filtros por tipo (Todos, Públicos o Privados) y por curso se aplican
+  en `WallViewModel` (`WallFilter`), sin red. Solo reducen lo ya autorizado y no
+  reemplazan la seguridad del servidor. Se guardan en `SavedStateHandle` y se limpian al
+  cambiar de cuenta.
+- Muro y cursos usan `LazyVerticalStaggeredGrid` adaptable: una columna en el teléfono y
+  dos o más en horizontal o en tableta.
+- Las tarjetas tienen altura variable y el detalle se limita a 720 dp de ancho.
+- Si el usuario no está al inicio de la lista, un aviso «Nuevos anuncios» lleva al
+  anuncio recibido.
+- `WallPreviews.kt` muestra el muro en teléfono pequeño, horizontal, tableta y fuente al
+  150 %.
+
 **Estados de pantalla.** Muro, detalle y cursos distinguen carga, lista vacía válida, error
 con «Reintentar» y datos. Si ya hay anuncios en pantalla, un error de resincronización se
 muestra como aviso sobre la lista.
