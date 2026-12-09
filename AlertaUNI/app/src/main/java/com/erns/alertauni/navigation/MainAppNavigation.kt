@@ -148,10 +148,7 @@ fun MainMenuScreen(userType: String) {
             }
 
             composable(RouteMainMenu.Courses.route) {
-                StudentCourseScreen(
-                    snackbarHostState = snackbarHostState,
-                    onFabActionReady = { fabAction.value = it }
-                )
+                StudentCourseScreen()
             }
 
             composable(RouteMainMenu.TeacherContacts.route) {
