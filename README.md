@@ -99,7 +99,7 @@ El integrante 5 consolida y revisa. Los integrantes 1–4 no modifican la base r
 Las decisiones comunes ya están definidas; el 5 resuelve cualquier carencia y aplica
 migraciones adicionales cuando corresponde. Room local del 1 pertenece a su módulo.
 
-## Comentarios en tiempo real (Integrante 3)
+## Comentarios (Integrante 3)
 
 **Flujo.** `PostCommentScreen` llama a `setPostId` en un `LaunchedEffect(postId)`. El ViewModel observa la sesión (`SharedSessionRepository`) y, por cada usuario autorizado, ejecuta la conversación en un único trabajo cancelable.
 
@@ -113,6 +113,6 @@ migraciones adicionales cuando corresponde. Room local del 1 pertenece a su mód
 
 **Orden visual.** Por fecha de creación e ID; los nuevos quedan abajo. Solo se desplaza automáticamente si el usuario ya está al final.
 
-**Ciclo de vida.** `DisposableEffect(postId)` llama a `stopRealtime()` al salir o cambiar de anuncio; `onCleared()` también. Cancelar el trabajo ejecuta su `finally`, que hace `unsubscribe` y `removeChannel`. Cada canal tiene un nombre único, por lo que entrar y salir repetidamente no acumula canales. Si la sesión cambia o se cierra, la lista se vacía y se reinicia el trabajo.
+**Ciclo de vida.** `DisposableEffect(postId)` llama a `stopRealtime()` al salir o cambiar de anuncio; `onCleared()` también. Cancelar el trabajo ejecuta su `finally`, que hace `unsubscribe` y `removeChannel`. Cada canal tiene un nombre único, por lo que entrar y salir repetidamente no acumula canales. Si la sesión cambia o se cierra, la lista se vacía y se reinicia el trabajo. `stopRealtime()` también vacía la lista y el estado y descarta `postId` y `request_id` pendientes, así que el ViewModel no retiene datos de la conversación abandonada; los eventos en buffer no se fusionan tras la cancelación (`ensureActive()`). Al volver a entrar se carga un snapshot nuevo, que incluye los comentarios enviados mientras se estuvo fuera. Si se usa un websocket compartido, se desconecta cuando no quedan canales. Los logs de diagnóstico usan las etiquetas `CommentsRealtime` y `CommentRealtime`.
 
-**Limitaciones.** No hay cola offline ni push por comentario. Si Realtime no conecta, la pantalla muestra el snapshot sin actualizaciones en vivo hasta reabrirla. Un 404 en el detalle (sin acceso) se ignora sin consultas alternativas. Las pruebas con dos cuentas requieren el backend real y no se ejecutaron aquí.
+**Limitaciones.** No hay cola offline ni push por comentario. Si Realtime no conecta, la pantalla muestra el snapshot sin actualizaciones en vivo hasta reabrirla. Girar la pantalla vacía y recarga la conversación. Un 404 en el detalle (sin acceso) se ignora sin consultas alternativas. Las pruebas con dos cuentas requieren el backend real y no se ejecutaron aquí.
