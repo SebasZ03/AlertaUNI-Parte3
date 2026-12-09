@@ -1,280 +1,174 @@
 package com.erns.alertauni.screen.post
 
-import android.annotation.SuppressLint
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.erns.alertauni.R
-import com.erns.alertauni.data.model.PostEntity
+import com.erns.alertauni.screen.common.LoadingState
+import com.erns.alertauni.screen.common.MessageState
 import com.erns.alertauni.screen.common.SearchBoxComponent
-import com.erns.alertauni.screen.common.UserInitialCircle
-import com.erns.alertauni.ui.theme.MyBorderColor
-import com.erns.alertauni.ui.theme.MyMutedColor
+import com.erns.alertauni.screen.wall.ConfirmedPostCard
+import com.erns.alertauni.screen.wall.LiveStatus
+import com.erns.alertauni.screen.wall.PendingPostCard
+import com.erns.alertauni.screen.wall.WallItem
+import com.erns.alertauni.screen.wall.WallStatus
+import com.erns.alertauni.screen.wall.WallUiState
+import com.erns.alertauni.screen.wall.WallViewModel
+import com.erns.alertauni.screen.wall.visibilityLabel
 import com.erns.alertauni.ui.theme.MyMutedForegroundColor
-import com.erns.alertauni.ui.theme.MyPrimaryColor
 import com.erns.alertauni.ui.theme.MySecondaryColor
-import com.erns.alertauni.ui.theme.MySurfaceColor
 import kotlinx.coroutines.launch
 
+/**
+ * Muro de anuncios de docente y estudiante.
+ *
+ * El estado del muro viene de [WallViewModel]; [PostViewModel] conserva la creación de
+ * anuncios (módulo del integrante 1).
+ */
 @Composable
 fun PostScreen(
-    modifier: Modifier = Modifier,
-    onClickComment: (String) -> Unit,
+    onOpenDetail: (Long) -> Unit,
+    onOpenComments: (Long) -> Unit,
     snackbarHostState: SnackbarHostState,
     onFabActionReady: (() -> Unit) -> Unit
 ) {
-    val context = LocalContext.current
+    val wallViewModel: WallViewModel = hiltViewModel()
     val postViewModel: PostViewModel = hiltViewModel()
+    val wall by wallViewModel.uiState.collectAsState()
+    val catalogCourses by postViewModel.catalogCourses.collectAsState()
     val scope = rememberCoroutineScope()
-    val announcementState = postViewModel.announcements.collectAsState()
-    val catalogCourseState = postViewModel.catalogCourses.collectAsState()
     val showAddDialog = remember { mutableStateOf(false) }
-    val searchQuery = remember { mutableStateOf("") }
-    val username = remember { mutableStateOf("") }
-
-    LaunchedEffect(Unit) {
-        postViewModel.username.collect {
-            username.value = it
-        }
-    }
-
-    val onClickNewPost: (String, String, String, String, String) -> Unit =
-        { courseCatalogId, courseCode, courseName, titlePost, contentPost ->
-            showAddDialog.value = false
-            postViewModel.sendPost(
-                courseCatalogId,
-                titlePost,
-                contentPost
-            )
-        }
 
     val onClickFloatingActionButton: () -> Unit = {
-        if (catalogCourseState.value.isNotEmpty()) {
+        if (catalogCourses.isNotEmpty()) {
             showAddDialog.value = true
         } else {
             scope.launch {
-                snackbarHostState.showSnackbar(
-                    message = "Debes estar inscrito en al menos un curso para crear una notificación."
-                )
+                snackbarHostState.showSnackbar("Debes tener al menos un curso asignado para crear un anuncio.")
             }
         }
     }
 
-    onFabActionReady(onClickFloatingActionButton)
+    // SideEffect: tras cada composición exitosa, publica la acción vigente del FAB en el
+    // Scaffold externo (receptor estable fuera de este composable). No hace red ni
+    // escrituras: solo sincroniza una referencia, y no se ejecuta si la composición se descarta.
+    SideEffect { onFabActionReady(onClickFloatingActionButton) }
 
-    if (showAddDialog.value && catalogCourseState.value.isNotEmpty()) {
+    if (showAddDialog.value && catalogCourses.isNotEmpty()) {
         AddPostDialog(
             onDismiss = { showAddDialog.value = false },
-            onClickNewPost = onClickNewPost,
-            catalogCourses = catalogCourseState.value
+            onClickNewPost = { courseCatalogId, _, _, titlePost, contentPost ->
+                showAddDialog.value = false
+                postViewModel.sendPost(courseCatalogId, titlePost, contentPost)
+            },
+            catalogCourses = catalogCourses
         )
     }
 
-    BoardLayout(
-        username.value,
-        "Anuncios",
-        searchQuery = searchQuery,
-        notificacionesFiltradas = announcementState.value,
-        onClickComment
+    WallContent(
+        state = wall,
+        onRetry = wallViewModel::retry,
+        onOpenDetail = onOpenDetail,
+        onOpenComments = onOpenComments
     )
-
 }
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
-fun BoardLayout(
-    username: String,
-    title: String,
-    searchQuery: MutableState<String>,
-    notificacionesFiltradas: List<PostEntity>,
-    onClickComment: (String) -> Unit
+fun WallContent(
+    state: WallUiState,
+    onRetry: () -> Unit,
+    onOpenDetail: (Long) -> Unit,
+    onOpenComments: (Long) -> Unit
 ) {
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MySecondaryColor)
-    ) {
-        SearchBoxComponent(username, title)
-        AnnounceList(notificacionesFiltradas, onClickComment)
-    }
-
-}
-
-
-@Composable
-fun AnnounceList(
-    announcements: List<PostEntity>,
-    onClickComment: (String) -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-    ) {
-        items(announcements) { announce ->
-            MessageCard(announce, onClickComment)
-        }
-
-    }
-}
-
-
-@Composable
-fun MessageCard(
-    announce: PostEntity,
-    onClickComment: (String) -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .padding(8.dp)
-            .clickable(onClick = { onClickComment(announce.id.toString()) }),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MySurfaceColor)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
+    Column(Modifier.fillMaxSize().background(MySecondaryColor)) {
+        SearchBoxComponent(state.userName, if (state.isProfessor) "Anuncios de mis cursos" else "Anuncios")
+        LiveBanner(state.live)
+        val status = state.status
+        when {
+            state.items.isEmpty() && status is WallStatus.Loading -> LoadingState()
+            state.items.isEmpty() && status is WallStatus.Error -> MessageState(
+                title = "Error de carga",
+                message = status.message,
+                actionLabel = "Reintentar",
+                onAction = onRetry
             )
-            {
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = announce.courseCode,
-                        color = MyMutedForegroundColor,
-                        fontSize = 16.sp,
-                        modifier = Modifier
-                            .background(
-                                color = MyMutedColor,
-                                shape = RoundedCornerShape(4.dp)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.Person,
-                        contentDescription = "",
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-                    Text(
-                        text = if (announce.isPrivate) "Privado" else "Público",
-                        color = MyMutedForegroundColor,
-                        fontSize = 16.sp,
-                    )
+            state.isEmpty -> MessageState(
+                title = "Sin anuncios",
+                message = if (state.isProfessor) "Aún no hay anuncios en tus cursos. Usa + para publicar."
+                else "Aún no hay anuncios en tus cursos. Aparecerán aquí automáticamente."
+            )
+            else -> {
+                if (status is WallStatus.Error) {
+                    TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                        Text("${status.message} Toca para reintentar.", color = Color(0xFFB91C1C))
+                    }
                 }
-                Text(
-                    text = announce.date,
-                    fontSize = 16.sp,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
+                WallList(state, onOpenDetail, onOpenComments)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WallList(
+    state: WallUiState,
+    onOpenDetail: (Long) -> Unit,
+    onOpenComments: (Long) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val firstKey = state.items.firstOrNull()?.key
+    // LaunchedEffect con clave = primer elemento: solo se relanza cuando llega un anuncio
+    // más reciente arriba (no en cada recomposición) y, si el usuario ya estaba al inicio,
+    // lo desplaza para que lo vea. No consulta red.
+    LaunchedEffect(firstKey) {
+        if (firstKey != null && listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
+    }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+        items(state.items, key = { it.key }) { item ->
+            when (item) {
+                is WallItem.Confirmed -> ConfirmedPostCard(
+                    item = item,
+                    visibility = visibilityLabel(item.post, state.userId, state.recipientNames),
+                    onOpenDetail = onOpenDetail,
+                    onOpenComments = onOpenComments
                 )
+                is WallItem.Pending -> PendingPostCard(item)
             }
-
-            Text(
-                text = announce.title,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = announce.content,
-                fontSize = 18.sp
-            )
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MyBorderColor)
-            )
-//            Box(
-//                modifier = Modifier
-//                    .fillMaxWidth(),
-//            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            )
-            {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    UserInitialCircle(announce.authorName ?: "X")
-                    Text(
-                        text = announce.authorName ?: "Desconocido",
-                        color = MyMutedForegroundColor,
-                        fontSize = 16.sp,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip,
-                        softWrap = true
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.outline_chat_bubble_outline_24),
-                        contentDescription = "",
-                    )
-                    Text(
-                        text = announce.countComments.toString(),
-                        color = MyPrimaryColor,
-                        fontSize = 16.sp,
-                    )
-                    Text(
-                        text = "Comentarios",
-                        color = MyPrimaryColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                }
-
-            }
-
         }
-
     }
+}
+
+@Composable
+private fun LiveBanner(live: LiveStatus) {
+    val text = when (live) {
+        LiveStatus.CONNECTING -> "Conectando actualización automática…"
+        LiveStatus.LIVE -> "● Actualización automática activa"
+        LiveStatus.OFFLINE -> "Sin conexión en vivo: se sincronizará al reconectar"
+    }
+    Text(
+        text = text,
+        fontSize = 12.sp,
+        color = if (live == LiveStatus.LIVE) Color(0xFF15803D) else MyMutedForegroundColor,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+    )
 }

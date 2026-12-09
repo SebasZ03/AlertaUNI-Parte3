@@ -33,6 +33,8 @@ import com.erns.alertauni.screen.login.LoginScreen
 import com.erns.alertauni.screen.login.ProfileScreen
 import com.erns.alertauni.screen.post.PostCommentScreen
 import com.erns.alertauni.screen.post.PostScreen
+import com.erns.alertauni.screen.detail.PostDetailScreen
+import com.erns.alertauni.screen.detail.PostDetailViewModel
 
 
 @Composable
@@ -85,6 +87,16 @@ fun MainMenuScreen(userType: String) {
         )
     }
 
+    // Destino pendiente (notificación, integrante 4). Este composable solo existe con sesión
+    // autorizada, así que un destino recibido sin sesión espera aquí hasta el login.
+    // LaunchedEffect con clave = ID: navega una sola vez por destino, no en cada recomposición.
+    val pendingPostId by PendingPostDestination.postId.collectAsState()
+    LaunchedEffect(pendingPostId) {
+        val postId = pendingPostId ?: return@LaunchedEffect
+        PendingPostDestination.consume(postId)
+        navController.navigate(RouteScreen.PostDetail.route + "/$postId") { launchSingleTop = true }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
@@ -129,11 +141,25 @@ fun MainMenuScreen(userType: String) {
         ) {
             composable(RouteMainMenu.Posts.route) {
                 PostScreen(
-                    onClickComment = { postId ->
+                    onOpenDetail = { postId ->
+                        navController.navigate(RouteScreen.PostDetail.route + "/$postId")
+                    },
+                    onOpenComments = { postId ->
                         navController.navigate(RouteScreen.Comment.route + "/$postId")
                     },
                     snackbarHostState = snackbarHostState,
                     onFabActionReady = { fabAction.value = it }
+                )
+            }
+            composable(
+                route = RouteScreen.PostDetail.route + "/{${PostDetailViewModel.ARG_POST_ID}}",
+                arguments = listOf(navArgument(PostDetailViewModel.ARG_POST_ID) { type = NavType.StringType })
+            ) {
+                PostDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenComments = { postId ->
+                        navController.navigate(RouteScreen.Comment.route + "/$postId")
+                    }
                 )
             }
             composable(
