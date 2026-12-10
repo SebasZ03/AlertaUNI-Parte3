@@ -31,12 +31,8 @@ class PostRepositoryImpl @Inject constructor(
 
     override suspend fun getPosts(): Result<List<PostEntity>> {
         return try {
-            val success = postDataSource.callPostsEndpoint()
-            if (success.data.isNotEmpty()) {
-                Result.success(success.data)
-            } else {
-                Result.failure(Exception("No posts found"))
-            }
+            // Muro vacío = éxito con lista vacía; la UI lo distingue de un error de red.
+            Result.success(postDataSource.callPostsEndpoint().data)
         } catch (e: BackendException) {
             if (e.errorData.code == "PROFILE_NOT_FOUND") {
                 // Disparamos el evento global de navegación asíncronamente
@@ -48,6 +44,16 @@ class PostRepositoryImpl @Inject constructor(
         }
     }
 
+
+    override suspend fun getPostDetail(postId: Long): Result<PostEntity> {
+        return try {
+            Result.success(postDataSource.callPostDetailEndpoint(postId))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 
     override suspend fun getCourseCatalog(): Result<List<CatalogCourseEntity>> {
         return try {

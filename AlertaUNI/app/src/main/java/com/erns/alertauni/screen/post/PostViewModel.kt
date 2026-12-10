@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.erns.alertauni.data.model.BackendException
-import com.erns.alertauni.data.model.PostEntity
 import com.erns.alertauni.data.model.CatalogCourseEntity
 import com.erns.alertauni.data.model.PostRequest
 import com.erns.alertauni.data.repository.PostRepository
@@ -30,8 +29,6 @@ class PostViewModel @Inject constructor(
 
     private val _postState = MutableStateFlow<PostState>(PostState.Loading)
     val postState: StateFlow<PostState> = _postState
-    private val _announcements = MutableStateFlow<List<PostEntity>>(emptyList())
-    val announcements: StateFlow<List<PostEntity>> = _announcements
 
     private val _catalogCourses = MutableStateFlow<List<CatalogCourseEntity>>(emptyList())
     val catalogCourses: StateFlow<List<CatalogCourseEntity>> = _catalogCourses
@@ -42,7 +39,6 @@ class PostViewModel @Inject constructor(
     init {
         loadUserInfo()
         getCourseCatalog()
-        getPost()
     }
 
     private fun loadUserInfo() {
@@ -51,24 +47,7 @@ class PostViewModel @Inject constructor(
         }
     }
 
-    private fun getPost() {
-        viewModelScope.launch {
-            repository.getPosts().onSuccess { posts ->
-                _announcements.value = posts
-            }.onFailure { exception ->
-                if (exception is BackendException) {
-                    Log.d(
-                        TAG,
-                        "Error controlado: ${exception.errorData.code} -> ${exception.errorData.message}"
-                    )
-                } else {
-                    Log.d(TAG, "Error común: ${exception.message}")
-                }
-            }
-
-        }
-
-    }
+    // El muro (carga, Realtime y estados) vive en WallViewModel (integrante 2).
 
     fun sendPost(
         courseCatalogId: String,
