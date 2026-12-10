@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -40,50 +41,74 @@ class FcmDeviceRegistration @Inject constructor(
         scope.launch {
             session.state.collectLatest { state ->
                 val user = (state as? SharedSessionState.Authorized)?.user ?: return@collectLatest
-                registerCurrentToken(user.id)
+                registerWithRetry(user.id) { currentToken() }
             }
         }
     }
 
     fun onTokenRefreshed(token: String) {
         scope.launch {
+            if (token.isBlank()) return@launch
             dataStore.saveFCMToken(token)
             val user = (session.state.value as? SharedSessionState.Authorized)?.user ?: return@launch
-            registerToken(user.id, token)
+            registerWithRetry(user.id) { token }
         }
     }
 
-    private suspend fun registerCurrentToken(userId: String) {
-        try {
-            var token = dataStore.getFCMToken()
-            if (token.isBlank()) {
-                token = Tasks.await(FirebaseMessaging.getInstance().token)
+    private suspend fun currentToken(): String {
+        val storedToken = dataStore.getFCMToken()
+        return if (storedToken.isNotBlank()) {
+            storedToken
+        } else {
+            Tasks.await(FirebaseMessaging.getInstance().token)
+        }
+    }
+
+    private suspend fun registerWithRetry(userId: String, tokenProvider: suspend () -> String) {
+        var backoffMillis = INITIAL_RETRY_DELAY_MS
+        while (currentUserId() == userId) {
+            val registered = try {
+                val token = tokenProvider()
+                if (token.isBlank()) throw IllegalStateException("FCM token is empty")
                 dataStore.saveFCMToken(token)
+                registerToken(userId, token)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logRegistrationFailure(e)
+                false
             }
-            registerToken(userId, token)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logRegistrationFailure(e)
+
+            if (registered || currentUserId() != userId) return
+            delay(backoffMillis)
+            backoffMillis = (backoffMillis * 2).coerceAtMost(MAX_RETRY_DELAY_MS)
         }
     }
 
-    private suspend fun registerToken(userId: String, token: String) {
+    private suspend fun registerToken(userId: String, token: String): Boolean {
         try {
-            registrationMutex.withLock {
+            return registrationMutex.withLock {
                 val currentUser = (session.state.value as? SharedSessionState.Authorized)?.user
-                if (currentUser?.id != userId) return
-                supabaseClient.get().functions.invoke(ApiConstants.REGISTER_DEVICE, buildJsonObject {
-                    put("installation_id", dataStore.installationId())
-                    put("fcm_token", token)
-                })
+                if (currentUser?.id != userId) {
+                    true
+                } else {
+                    supabaseClient.get().functions.invoke(ApiConstants.REGISTER_DEVICE, buildJsonObject {
+                        put("installation_id", dataStore.installationId())
+                        put("fcm_token", token)
+                    })
+                    true
+                }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logRegistrationFailure(e)
+            return false
         }
     }
+
+    private fun currentUserId(): String? =
+        (session.state.value as? SharedSessionState.Authorized)?.user?.id
 
     private fun logRegistrationFailure(error: Exception) {
         Log.e(TAG, "FCM device registration failed (${error.javaClass.simpleName})")
@@ -91,5 +116,7 @@ class FcmDeviceRegistration @Inject constructor(
 
     private companion object {
         const val TAG = "FcmDeviceRegistration"
+        const val INITIAL_RETRY_DELAY_MS = 1_000L
+        const val MAX_RETRY_DELAY_MS = 60_000L
     }
 }

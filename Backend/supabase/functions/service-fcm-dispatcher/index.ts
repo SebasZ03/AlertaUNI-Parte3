@@ -342,8 +342,8 @@ async function dispatchEvent(
       client,
       event,
       success,
-      success ? null : permanentFailure ? 'FCM_PERMANENT_ERROR' : 'FCM_RETRYABLE_ERROR',
-      retryableFailure && !permanentFailure,
+      success ? null : retryableFailure ? 'FCM_RETRYABLE_ERROR' : 'FCM_PERMANENT_ERROR',
+      retryableFailure,
     )
     return { sent, failed, lostLease: !finished }
   } catch (error) {

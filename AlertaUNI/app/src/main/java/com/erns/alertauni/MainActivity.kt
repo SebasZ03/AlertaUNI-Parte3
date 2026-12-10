@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
             AlertaUNITheme {
                 MainAppNavigation(
                     pendingPostId = pendingPostId.value,
-                    onPostDestinationConsumed = { pendingPostId.value = null }
+                    onPostDestinationConsumed = ::consumePendingPostDestination
                 )
             }
         }
@@ -37,5 +37,11 @@ class MainActivity : ComponentActivity() {
 
     private fun Intent.notificationPostId(): Long? {
         return getLongExtra(NotificationContract.EXTRA_POST_ID, -1L).takeIf { it > 0 }
+    }
+
+    private fun consumePendingPostDestination() {
+        pendingPostId.value = null
+        intent.removeExtra(NotificationContract.EXTRA_POST_ID)
+        intent.removeExtra(NotificationContract.EXTRA_EVENT_ID)
     }
 }

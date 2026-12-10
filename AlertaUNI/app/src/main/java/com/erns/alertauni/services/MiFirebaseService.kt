@@ -14,12 +14,15 @@ import com.erns.alertauni.R
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MiFirebaseService : FirebaseMessagingService() {
     @Inject
     lateinit var fcmDeviceRegistration: FcmDeviceRegistration
+    @Inject
+    lateinit var notificationEventStore: NotificationEventStore
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
@@ -28,7 +31,9 @@ class MiFirebaseService : FirebaseMessagingService() {
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         val data = remoteMessage.data
-        val eventId = data[NotificationContract.EXTRA_EVENT_ID]?.takeIf(String::isNotBlank)
+        val eventId = data[NotificationContract.EXTRA_EVENT_ID]?.takeIf {
+            it.isNotBlank() && it.length <= 128 && '\n' !in it && '\r' !in it
+        }
         val postId = data[NotificationContract.EXTRA_POST_ID]?.toLongOrNull()?.takeIf { it > 0 }
         if (eventId == null || postId == null) {
             Log.w(TAG, "Discarded FCM data message with invalid identifiers")
@@ -73,6 +78,16 @@ class MiFirebaseService : FirebaseMessagingService() {
             .setOnlyAlertOnce(true)
             .build()
 
+        val firstSeen = try {
+            runBlocking { notificationEventStore.markIfNew(eventId) }
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not persist FCM event id (${e.javaClass.simpleName})")
+            return
+        }
+        if (!firstSeen) {
+            Log.i(TAG, "Ignoring repeated FCM event")
+            return
+        }
         manager.notify(eventId, 0, notification)
     }
 

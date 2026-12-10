@@ -84,8 +84,9 @@ fun MainMenuScreen(
     val currentBackStackEntry = navController.currentBackStackEntryAsState()
     val currentDestination = currentBackStackEntry.value?.destination?.route
 
-    LaunchedEffect(pendingPostId) {
+    LaunchedEffect(pendingPostId, currentBackStackEntry.value) {
         val postId = pendingPostId ?: return@LaunchedEffect
+        if (currentBackStackEntry.value == null) return@LaunchedEffect
         navController.navigate("notification-post/$postId") {
             launchSingleTop = true
         }
