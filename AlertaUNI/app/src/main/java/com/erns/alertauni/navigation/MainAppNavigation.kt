@@ -33,6 +33,7 @@ import com.erns.alertauni.screen.login.LoginScreen
 import com.erns.alertauni.screen.login.ProfileScreen
 import com.erns.alertauni.screen.post.PostCommentScreen
 import com.erns.alertauni.screen.post.PostScreen
+import com.erns.alertauni.services.NotificationPermissionPrompt
 
 
 @Composable
@@ -44,6 +45,7 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
         }
         is com.erns.alertauni.security.SharedSessionState.Authorized -> key(current.user.id) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                NotificationPermissionPrompt()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(current.user.email, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                     val context = androidx.compose.ui.platform.LocalContext.current
