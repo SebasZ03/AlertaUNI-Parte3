@@ -9,7 +9,6 @@ import androidx.room.Room
 import com.erns.alertauni.R
 import com.erns.alertauni.data.local.AppDatabase
 import com.erns.alertauni.data.model.NotificacionEntity
-import com.erns.alertauni.domain.manager.DataStoreHelper
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dagger.hilt.android.AndroidEntryPoint
@@ -23,13 +22,11 @@ import javax.inject.Inject
 class MiFirebaseService : FirebaseMessagingService() {
 
     @Inject
-    lateinit var dataStoreHelper: DataStoreHelper
+    lateinit var fcmDeviceRegistration: FcmDeviceRegistration
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        CoroutineScope(Dispatchers.IO).launch {
-            dataStoreHelper.saveFCMToken(token)
-        }
+        fcmDeviceRegistration.onTokenRefreshed(token)
     }
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
