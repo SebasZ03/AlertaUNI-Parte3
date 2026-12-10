@@ -33,11 +33,16 @@ import com.erns.alertauni.screen.login.LoginScreen
 import com.erns.alertauni.screen.login.ProfileScreen
 import com.erns.alertauni.screen.post.PostCommentScreen
 import com.erns.alertauni.screen.post.PostScreen
+import com.erns.alertauni.screen.post.NotificationPostDetailScreen
 import com.erns.alertauni.services.NotificationPermissionPrompt
 
 
 @Composable
-fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()) {
+fun MainAppNavigation(
+    pendingPostId: Long? = null,
+    onPostDestinationConsumed: () -> Unit = {},
+    viewModel: RootSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+) {
     val state by viewModel.state.collectAsState()
     when (val current = state) {
         com.erns.alertauni.security.SharedSessionState.Checking -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -53,7 +58,13 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
                         viewModel.signOut { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
                     }) { Text("Cerrar sesión") }
                 }
-                Box(Modifier.weight(1f)) { MainMenuScreen(current.user.role) }
+                Box(Modifier.weight(1f)) {
+                    MainMenuScreen(
+                        userType = current.user.role,
+                        pendingPostId = pendingPostId,
+                        onPostDestinationConsumed = onPostDestinationConsumed
+                    )
+                }
             }
         }
         else -> LoginScreen()
@@ -61,13 +72,25 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
 }
 
 @Composable
-fun MainMenuScreen(userType: String) {
+fun MainMenuScreen(
+    userType: String,
+    pendingPostId: Long? = null,
+    onPostDestinationConsumed: () -> Unit = {}
+) {
     val items = mutableListOf<RouteMainMenu>()
     val fabAction = remember { mutableStateOf<() -> Unit>({}) }
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentBackStackEntry = navController.currentBackStackEntryAsState()
     val currentDestination = currentBackStackEntry.value?.destination?.route
+
+    LaunchedEffect(pendingPostId) {
+        val postId = pendingPostId ?: return@LaunchedEffect
+        navController.navigate("notification-post/$postId") {
+            launchSingleTop = true
+        }
+        onPostDestinationConsumed()
+    }
 
     if (userType == "PROFESSOR") {
         items.addAll(
@@ -147,6 +170,20 @@ fun MainMenuScreen(userType: String) {
                 )
             ) {
                 PostCommentScreen()
+            }
+            composable(
+                route = "notification-post/{postId}",
+                arguments = listOf(
+                    navArgument("postId") {
+                        type = NavType.StringType
+                    }
+                )
+            ) {
+                NotificationPostDetailScreen(
+                    onOpenComments = { postId ->
+                        navController.navigate(RouteScreen.Comment.route + "/$postId")
+                    }
+                )
             }
 
             composable(RouteMainMenu.Courses.route) {
