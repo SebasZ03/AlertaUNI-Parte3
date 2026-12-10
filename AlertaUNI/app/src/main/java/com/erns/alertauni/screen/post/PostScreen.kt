@@ -40,15 +40,19 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.erns.alertauni.R
+import com.erns.alertauni.data.model.CourseCatalogRequest
 import com.erns.alertauni.data.model.PostEntity
+import com.erns.alertauni.data.model.PostPrivateRequest
 import com.erns.alertauni.screen.common.SearchBoxComponent
 import com.erns.alertauni.screen.common.UserInitialCircle
+import com.erns.alertauni.screen.contact.ContactViewModel
 import com.erns.alertauni.ui.theme.MyBorderColor
 import com.erns.alertauni.ui.theme.MyMutedColor
 import com.erns.alertauni.ui.theme.MyMutedForegroundColor
 import com.erns.alertauni.ui.theme.MyPrimaryColor
 import com.erns.alertauni.ui.theme.MySecondaryColor
 import com.erns.alertauni.ui.theme.MySurfaceColor
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,9 +67,17 @@ fun PostScreen(
     val scope = rememberCoroutineScope()
     val announcementState = postViewModel.announcements.collectAsState()
     val catalogCourseState = postViewModel.catalogCourses.collectAsState()
+    val draftState = postViewModel.draft.collectAsState()
+    val postState = postViewModel.postState.collectAsState()
+
     val showAddDialog = remember { mutableStateOf(false) }
     val searchQuery = remember { mutableStateOf("") }
     val username = remember { mutableStateOf("") }
+
+    // llamando a ambos viewmodel
+    // val catalogCourses by postViewModel.catalogCourses.collectAsState()
+    val contactViewModel: ContactViewModel = hiltViewModel()
+    val studentsState = contactViewModel.students.collectAsState()
 
     LaunchedEffect(Unit) {
         postViewModel.username.collect {
@@ -73,15 +85,52 @@ fun PostScreen(
         }
     }
 
-    val onClickNewPost: (String, String, String, String, String) -> Unit =
-        { courseCatalogId, courseCode, courseName, titlePost, contentPost ->
+    LaunchedEffect(postState.value) {
+        if (postState.value is PostViewModel.PostState.Queued) {
             showAddDialog.value = false
-            postViewModel.sendPost(
-                courseCatalogId,
-                titlePost,
-                contentPost
+
+            snackbarHostState.showSnackbar(
+                message = "Publicación guardada. Se enviará cuando sea posible."
             )
         }
+
+        if (postState.value is PostViewModel.PostState.UnSaved) {
+            val state = postState.value as PostViewModel.PostState.UnSaved
+
+            snackbarHostState.showSnackbar(
+                message = state.message
+            )
+        }
+    }
+
+    val onClickNewPost: (String, String, String, Boolean, String?, Boolean) -> Unit =
+        {_, _, _, _, _, _ -> postViewModel.createPendingPost()}
+
+        /*
+        { courseId, titlePost, contentPost, isPrivate, receiverId, allowComments ->
+            showAddDialog.value = false
+            if (isPrivate) {
+
+                val request = PostPrivateRequest(
+                    courseCatalogId = courseId,
+                    title = titlePost,
+                    content = contentPost,
+                    receiverPrivate = receiverId!!,
+                    allowComments = allowComments
+                )
+
+                contactViewModel.addPostPrivate(request)
+
+            } else {
+
+                postViewModel.sendPost(
+                    courseCatalogId = courseId,
+                    titlePost = titlePost,
+                    contentPost = contentPost,
+                    allowComments = allowComments
+                )
+            }
+        }*/
 
     val onClickFloatingActionButton: () -> Unit = {
         if (catalogCourseState.value.isNotEmpty()) {
@@ -99,9 +148,30 @@ fun PostScreen(
 
     if (showAddDialog.value && catalogCourseState.value.isNotEmpty()) {
         AddPostDialog(
-            onDismiss = { showAddDialog.value = false },
+            onDismiss = {
+                showAddDialog.value = false
+            },
             onClickNewPost = onClickNewPost,
-            catalogCourses = catalogCourseState.value
+            catalogCourses = catalogCourseState.value,
+            students = studentsState.value,
+            onCourseSelected = { courseId ->
+                contactViewModel.getStudentByCourse(
+                    CourseCatalogRequest(
+                        courseCatalogId = courseId
+                    )
+                )
+            },
+            draft = draftState.value,
+            onDraftChanged = { courseId, title, content, isPrivate, receiverId, allowComments ->
+                postViewModel.onDraftChanged(
+                    courseCatalogId = courseId,
+                    title = title,
+                    content = content,
+                    isPrivate = isPrivate,
+                    receiverPrivate = receiverId,
+                    allowComments = allowComments
+                )
+            }
         )
     }
 

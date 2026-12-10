@@ -1,6 +1,7 @@
 package com.erns.alertauni.data.remote
 
 import com.erns.alertauni.common.safeInvoke
+import com.erns.alertauni.data.model.PostAddResponse
 import com.erns.alertauni.data.model.PostPrivateRequest
 import com.erns.alertauni.data.model.PostPrivateResponse
 import com.erns.alertauni.data.model.PostRequest
@@ -24,11 +25,11 @@ class AnnounceDataSource @Inject constructor(
         }
     }
 
-    suspend fun addPostPublic(postRequest: PostRequest): SupabaseSimpleResponse<PostPrivateResponse> {
+    suspend fun addPostPublic(postRequest: PostRequest): SupabaseSimpleResponse<PostAddResponse> {
         val response =
             supabaseClient.functions.safeInvoke(ApiConstants.ADD_POST_PUBLIC, postRequest)
         if (response.status.value in 200..299) {
-            return response.body<SupabaseSimpleResponse<PostPrivateResponse>>()
+            return response.body<SupabaseSimpleResponse<PostAddResponse>>()
         } else {
             throw Exception("Failed to fetch: ${response.status}")
         }

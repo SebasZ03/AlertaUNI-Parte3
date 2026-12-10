@@ -83,7 +83,9 @@ dependencies {
     implementation("io.ktor:ktor-client-android:2.3.11")
     implementation("io.ktor:ktor-client-okhttp:2.3.11")
     implementation("io.ktor:ktor-client-cio:2.3.11")
-
+    implementation(libs.androidx.compose.runtime)
+    implementation(libs.androidx.hilt.work)
+    kapt("androidx.hilt:hilt-compiler:1.3.0")
     implementation(libs.dagger.hilt.android)
     implementation(libs.firebase.dataconnect)
     implementation(libs.generativeai)
@@ -139,6 +141,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.0")
 
     implementation("com.google.zxing:core:3.5.2")
+
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
+    implementation("androidx.hilt:hilt-work:1.2.0")
+    kapt("androidx.hilt:hilt-compiler:1.2.0")
 }
 
 configurations.all {
