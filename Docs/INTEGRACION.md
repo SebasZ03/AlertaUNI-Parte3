@@ -95,3 +95,11 @@ Se limitó la espera de suscripción, se añadió reintento y se recuperan los c
 El 11 de diciembre, en Small Phone con docente1, se recuperó el borrador «Fase 4 sin red» del curso 1704252-2026B-A tras reiniciar la aplicación. Room conservó título y contenido sin crear pendientes. Se quitaron Wi-Fi y datos móviles y Android confirmó que no había red activa. Tras pulsar Publicar, el borrador desapareció y quedó una operación PENDING con cero intentos.
 
 Se envió la aplicación al fondo y se terminó su proceso con am kill. Al restaurar ambas redes, sin reabrir la interfaz, WorkManager recuperó el pendiente y finalizó con éxito. Room registró SENT con un intento e ID 23. El muro remoto devolvió exactamente un anuncio coincidente. Esta prueba no implica que Android ejecute trabajos tras Forzar detención.
+
+## Fase 5 · Notificaciones push
+
+El 11 de diciembre se desplegó `service-fcm-dispatcher` y se activó `alertauni-fcm-dispatch` cada minuto. Se verificó una ejecución automática y se adelantaron ejecuciones para vaciar la cola autorizada. De 18 eventos anteriores, seis carecían de dispositivos elegibles y doce generaron dos envíos cada uno. Una publicación privada adicional al estudiante 2 en 1704252-2026B-A generó un único anuncio (24) y evento (19) pese a repetir la solicitud. Solo el docente tenía un dispositivo elegible. Se excluyó al estudiante 1.
+
+FCM aceptó 25 envíos según las respuestas HTTP. En Small Phone con docente1 se registraron los 13 eventos esperados (7 a 19), públicos y privados. Algunos llegaron tras reconectar la red del emulador. Al tocar «Examen» con el proceso cerrado se abrió el detalle correcto con la sesión guardada. No se verificó la visualización en otro dispositivo ni la navegación tras volver a introducir credenciales.
+
+La migración `202612110001_preserve_fcm_deliveries.sql` evita eliminar comprobantes al registrar de nuevo la misma instalación y cuenta. Antes de aplicarla se perdieron cuatro comprobantes. Después del cambio se conservaron los 16 existentes al reiniciar y se terminó con 21 comprobantes, sin eventos pendientes ni reintentos. No se reenviaron los avisos cuyos comprobantes faltaban.
