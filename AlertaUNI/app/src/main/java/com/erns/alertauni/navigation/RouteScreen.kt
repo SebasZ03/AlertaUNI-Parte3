@@ -10,5 +10,7 @@ sealed class RouteScreen(val route: String) {
     object Chat : RouteScreen("chat")
     object Profile : RouteScreen("profile")
     object Comment : RouteScreen("comment")
+    /** Detalle de anuncio por ID: `post/{postId}` (muro y notificaciones). */
+    object PostDetail : RouteScreen("post")
     object ContactComment : RouteScreen("ContactComment")
 }

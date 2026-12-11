@@ -31,7 +31,6 @@ import kotlinx.coroutines.sync.withLock
 @HiltViewModel
 class PostViewModel @Inject constructor(
     private val repository: PostRepository,
-    private val dataStoreHelper: DataStoreHelper,
     private val postLocalRepository: PostLocalRepository,
     private val sessionRepository: SharedSessionRepository,
     private val postWorkScheduler: PostWorkScheduler
@@ -49,18 +48,8 @@ class PostViewModel @Inject constructor(
 
     private val _postState = MutableStateFlow<PostState>(PostState.Idle)
     val postState: StateFlow<PostState> = _postState.asStateFlow()
-    private val _announcements = MutableStateFlow<List<PostEntity>>(emptyList())
-    val announcements: StateFlow<List<PostEntity>> = _announcements
-
     private val _catalogCourses = MutableStateFlow<List<CatalogCourseEntity>>(emptyList())
     val catalogCourses: StateFlow<List<CatalogCourseEntity>> = _catalogCourses
-
-    private val _username = MutableStateFlow("")
-    val username: StateFlow<String> = _username
-
-    // Usuario autenticado actualmente.
-    private val _ownerUserId = MutableStateFlow<String?>(null)
-    val ownerUserId: StateFlow<String?> = _ownerUserId.asStateFlow()
 
     // Borrador recuperado desde Room.
     private val _draft = MutableStateFlow<PostDraftEntity?>(null)
@@ -68,13 +57,8 @@ class PostViewModel @Inject constructor(
     private val draftChanges = MutableStateFlow<PostDraftEntity?>(null)
     private var currentOwnerId: String? = null
 
-    private var draftSaveJob: Job? = null
-
     init {
-        loadUserInfo()
         getCourseCatalog()
-        getPost()
-        observeSession()
         // Detectar la cuenta autorizada y recuperar su borrador.
         viewModelScope.launch {
             sessionRepository.state.collectLatest { state ->
@@ -126,6 +110,7 @@ class PostViewModel @Inject constructor(
     }
 
     fun createPendingPost() {
+        if (_postState.value == PostState.Loading) return
         viewModelScope.launch {
             val ownerId = currentOwnerId
 
@@ -286,51 +271,13 @@ class PostViewModel @Inject constructor(
         draftChanges.value = updatedDraft
     }
 
-    private fun loadUserInfo() {
-        viewModelScope.launch {
-            _username.value = dataStoreHelper.getFirstname() + " " + dataStoreHelper.getSurname()
-        }
-    }
-
-    /**
-     * Observa la sesión de Supabase.
-     * Cada usuario recupera únicamente su propio borrador.
-     */
-    private fun observeSession() {
-        viewModelScope.launch {
-            sessionRepository.state.collectLatest { state ->
-
-                when (state) {
-                    is SharedSessionState.Authorized -> {
-
-                        val userId = state.user.id
-
-                        if (_ownerUserId.value != userId) {
-                            draftSaveJob?.cancel()
-                            _ownerUserId.value = userId
-                            _draft.value = null
-
-                            loadDraft(userId)
-                        }
-                    }
-
-                    else -> {
-                        draftSaveJob?.cancel()
-                        _ownerUserId.value = null
-                        _draft.value = null
-                    }
-                }
-            }
-        }
-    }
-
     private fun loadDraft(ownerId: String) {
         viewModelScope.launch {
             try {
                 val savedDraft = postLocalRepository.getDraft(ownerId)
 
                 // Evita aplicar un resultado de una cuenta anterior.
-                if (currentOwnerId == ownerId) {
+                if (currentOwnerId == ownerId && _draft.value == null) {
                     _draft.value = savedDraft
                 }
             } catch (e: CancellationException) {
@@ -345,138 +292,22 @@ class PostViewModel @Inject constructor(
      * Se llama cuando cambia cualquier campo del formulario.
      * Espera 500 ms sin cambios antes de guardar en Room.
      */
-    fun updateDraft(
-        courseCatalogId: String,
-        title: String,
-        content: String,
-        isPrivate: Boolean,
-        receiverPrivate: String?,
-        allowComments: Boolean
-    ) {
-        val ownerId = _ownerUserId.value ?: return
+    fun consumeResult() { _postState.value = PostState.Idle }
 
-        val newDraft = PostDraftEntity(
-            ownerUserId = ownerId,
-            courseCatalogId = courseCatalogId,
-            title = title,
-            content = content,
-            isPrivate = isPrivate,
-            receiverPrivate = receiverPrivate,
-            allowComments = allowComments,
-            updatedAt = System.currentTimeMillis()
-        )
-
-        _draft.value = newDraft
-
-        draftSaveJob?.cancel()
-
-        draftSaveJob = viewModelScope.launch {
-            delay(500)
-
-            try {
-                // No guardar si el usuario cambió de cuenta.
-                if (_ownerUserId.value == ownerId) {
-                    postLocalRepository.saveDraft(newDraft)
-                    Log.d(TAG, "Borrador guardado correctamente")
-                }
-
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Error guardando borrador", e)
-            }
-        }
-    }
-
-    /**
-     * Fuerza el guardado del último cambio.
-     * Se puede llamar al cerrar el diálogo.
-     */
     fun flushDraft() {
-        val currentDraft = _draft.value ?: return
-
-        draftSaveJob?.cancel()
-
-        draftSaveJob = viewModelScope.launch {
-            try {
-                if (_ownerUserId.value == currentDraft.ownerUserId) {
-                    postLocalRepository.saveDraft(currentDraft)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Error guardando borrador", e)
-            }
-        }
-    }
-    private fun getPost() {
+        val draft = _draft.value ?: return
         viewModelScope.launch {
-            repository.getPosts().onSuccess { posts ->
-                _announcements.value = posts
-            }.onFailure { exception ->
-                if (exception is BackendException) {
-                    Log.d(
-                        TAG,
-                        "Error controlado: ${exception.errorData.code} -> ${exception.errorData.message}"
-                    )
-                } else {
-                    Log.d(TAG, "Error común: ${exception.message}")
+            draftMutex.withLock {
+                if (draftChanges.value == draft && currentOwnerId == draft.ownerUserId) {
+                    try {
+                        postLocalRepository.saveDraft(draft)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _postState.value = PostState.UnSaved("No se pudo guardar el borrador")
+                    }
                 }
             }
-
-        }
-
-    }
-    fun sendPost(
-        courseCatalogId: String,
-        titlePost: String,
-        contentPost: String,
-        allowComments: Boolean = true
-    ) {
-        viewModelScope.launch {
-
-            if (courseCatalogId.isBlank() ||
-                titlePost.isBlank() ||
-                contentPost.isBlank()
-            ) {
-                _postState.value =
-                    PostState.UnSaved("Completa todos los campos")
-                return@launch
-            }
-
-            if (titlePost.length > 200) {
-                _postState.value =
-                    PostState.UnSaved("El título no puede superar los 200 caracteres")
-                return@launch
-            }
-
-            if (contentPost.length > 20000) {
-                _postState.value =
-                    PostState.UnSaved("El contenido no puede superar los 20000 caracteres")
-                return@launch
-            }
-
-            _postState.value = PostState.Loading
-
-            val postRequest = PostRequest(
-                courseCatalogId = courseCatalogId,
-                title = titlePost,
-                content = contentPost,
-                allowComments = allowComments
-            )
-
-            repository.sendPost(postRequest)
-                .onSuccess {
-                    _postState.value = PostState.Saved
-                    getPost()
-                }
-                .onFailure {
-                    Log.e(TAG, "Error al publicar", it)
-                    _postState.value =
-                        PostState.UnSaved(
-                            it.message ?: "No se pudo publicar el anuncio"
-                        )
-                }
         }
     }
 
