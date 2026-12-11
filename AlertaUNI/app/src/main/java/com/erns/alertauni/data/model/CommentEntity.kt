@@ -10,5 +10,6 @@ data class CommentEntity (
     val content: String,
     val email: String,
     val isMine: Boolean,
-    val publishedDate: String
+    val publishedDate: String,
+    val createdAt: String = ""
 )

@@ -1,10 +1,9 @@
 package com.erns.alertauni.navigation
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -33,10 +32,16 @@ import com.erns.alertauni.screen.login.LoginScreen
 import com.erns.alertauni.screen.login.ProfileScreen
 import com.erns.alertauni.screen.post.PostCommentScreen
 import com.erns.alertauni.screen.post.PostScreen
+import com.erns.alertauni.screen.detail.PostDetailScreen
+import com.erns.alertauni.screen.detail.PostDetailViewModel
+import com.erns.alertauni.services.NotificationPermissionPrompt
 
 
 @Composable
-fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()) {
+fun MainAppNavigation(
+    onPostDestinationConsumed: () -> Unit = {},
+    viewModel: RootSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+) {
     val state by viewModel.state.collectAsState()
     when (val current = state) {
         com.erns.alertauni.security.SharedSessionState.Checking -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -44,6 +49,7 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
         }
         is com.erns.alertauni.security.SharedSessionState.Authorized -> key(current.user.id) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                NotificationPermissionPrompt()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(current.user.email, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                     val context = androidx.compose.ui.platform.LocalContext.current
@@ -51,7 +57,12 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
                         viewModel.signOut { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
                     }) { Text("Cerrar sesión") }
                 }
-                Box(Modifier.weight(1f)) { MainMenuScreen(current.user.role) }
+                Box(Modifier.weight(1f)) {
+                    MainMenuScreen(
+                        userType = current.user.role,
+                        onPostDestinationConsumed = onPostDestinationConsumed
+                    )
+                }
             }
         }
         else -> LoginScreen()
@@ -59,7 +70,10 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
 }
 
 @Composable
-fun MainMenuScreen(userType: String) {
+fun MainMenuScreen(
+    userType: String,
+    onPostDestinationConsumed: () -> Unit = {}
+) {
     val items = mutableListOf<RouteMainMenu>()
     val fabAction = remember { mutableStateOf<() -> Unit>({}) }
     val navController = rememberNavController()
@@ -85,20 +99,29 @@ fun MainMenuScreen(userType: String) {
         )
     }
 
+    // Destino pendiente (notificación, integrante 4). Este composable solo existe con sesión
+    // autorizada, así que un destino recibido sin sesión espera aquí hasta el login.
+    // LaunchedEffect con clave = ID: navega una sola vez por destino, no en cada recomposición.
+    val pendingPostId by PendingPostDestination.postId.collectAsState()
+    LaunchedEffect(pendingPostId, currentBackStackEntry.value) {
+        val postId = pendingPostId ?: return@LaunchedEffect
+        if (currentBackStackEntry.value == null) return@LaunchedEffect
+        navController.navigate(RouteScreen.PostDetail.route + "/$postId") { launchSingleTop = true }
+        PendingPostDestination.consume(postId)
+        onPostDestinationConsumed()
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             // Enrollment is administrative; only professors create announcements.
             if (userType == "PROFESSOR" && currentDestination == RouteMainMenu.Posts.route) {
-                FloatingActionButton(
-                    shape = CircleShape,
-                    onClick = fabAction.value
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add",
-                    )
-                }
+                // Botón con texto: un «+» circular sin etiqueta era ambiguo para el docente.
+                ExtendedFloatingActionButton(
+                    onClick = fabAction.value,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("Crear anuncio") }
+                )
             }
         },
         bottomBar = {
@@ -129,11 +152,25 @@ fun MainMenuScreen(userType: String) {
         ) {
             composable(RouteMainMenu.Posts.route) {
                 PostScreen(
-                    onClickComment = { postId ->
+                    onOpenDetail = { postId ->
+                        navController.navigate(RouteScreen.PostDetail.route + "/$postId")
+                    },
+                    onOpenComments = { postId ->
                         navController.navigate(RouteScreen.Comment.route + "/$postId")
                     },
                     snackbarHostState = snackbarHostState,
                     onFabActionReady = { fabAction.value = it }
+                )
+            }
+            composable(
+                route = RouteScreen.PostDetail.route + "/{${PostDetailViewModel.ARG_POST_ID}}",
+                arguments = listOf(navArgument(PostDetailViewModel.ARG_POST_ID) { type = NavType.StringType })
+            ) {
+                PostDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenComments = { postId ->
+                        navController.navigate(RouteScreen.Comment.route + "/$postId")
+                    }
                 )
             }
             composable(
@@ -146,12 +183,8 @@ fun MainMenuScreen(userType: String) {
             ) {
                 PostCommentScreen()
             }
-
             composable(RouteMainMenu.Courses.route) {
-                StudentCourseScreen(
-                    snackbarHostState = snackbarHostState,
-                    onFabActionReady = { fabAction.value = it }
-                )
+                StudentCourseScreen()
             }
 
             composable(RouteMainMenu.TeacherContacts.route) {

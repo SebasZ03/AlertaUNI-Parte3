@@ -1,3 +1,5 @@
+> Registro histórico de la base. Para el estado de los módulos consolidados, consulta [Integración](INTEGRACION.md).
+
 # Estado inicial, base compartida y aceptación
 
 ## Diagnóstico de la copia original

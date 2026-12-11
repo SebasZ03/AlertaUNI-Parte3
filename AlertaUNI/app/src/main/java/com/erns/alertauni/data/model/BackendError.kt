@@ -8,4 +8,4 @@ data class BackendError(
     @SerialName("code")val code:String,
     @SerialName("message")val message:String
 )
-class BackendException(val errorData: BackendError) : Exception(errorData.message)
+class BackendException(val errorData: BackendError, val httpStatusCode: Int) : Exception(errorData.message)

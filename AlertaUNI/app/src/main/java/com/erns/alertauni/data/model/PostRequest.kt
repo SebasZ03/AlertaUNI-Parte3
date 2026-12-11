@@ -1,13 +1,13 @@
 package com.erns.alertauni.data.model
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.UUID
 
 @Serializable
 data class PostRequest(
-    val course_catalog_id: String,
-    val title: String,
-    val content: String,
-    val is_private: Boolean,
-    val allow_comments: Boolean,
-    val request_id: String = java.util.UUID.randomUUID().toString()
-)
+@SerialName("course_catalog_id") val courseCatalogId: String,
+@SerialName("title") val title: String,
+@SerialName("content") val content: String,
+@SerialName("allow_comments") val allowComments: Boolean,
+@SerialName("request_id") val requestId: String = UUID.randomUUID().toString())

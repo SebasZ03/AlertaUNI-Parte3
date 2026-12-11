@@ -18,6 +18,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+sealed interface PrivatePostState {
+    data object Idle : PrivatePostState
+    data object Loading : PrivatePostState
+    data class Success(val response: PostPrivateResponse) : PrivatePostState
+    data class Error(val message: String) : PrivatePostState
+}
 @HiltViewModel
 class ContactViewModel @Inject constructor(
     private val contactRepository: ContactRepository,
@@ -31,6 +37,11 @@ class ContactViewModel @Inject constructor(
     private val _studentEnrollmentList = MutableStateFlow<List<StudentEnrollment>>(emptyList())
     val studentEnrollmentList: StateFlow<List<StudentEnrollment>> =
         _studentEnrollmentList.asStateFlow()
+
+    private val _privatePostState = MutableStateFlow<PrivatePostState>(PrivatePostState.Idle)
+
+    val privatePostState: StateFlow<PrivatePostState> =
+        _privatePostState.asStateFlow()
 
     init {
         getCourses()
@@ -51,21 +62,33 @@ class ContactViewModel @Inject constructor(
 
     fun getStudentByCourse(courseCatalogRequest: CourseCatalogRequest) {
         viewModelScope.launch {
-            contactRepository.getStudentsByCourse(courseCatalogRequest).onSuccess {
-                _students.value = it
-            }.onFailure {
-                Log.d(TAG, it.message.toString())
-            }
+            _students.value = emptyList()
+
+            contactRepository.getStudentsByCourse(courseCatalogRequest)
+                .onSuccess {
+                    _students.value = it
+                }
+                .onFailure {
+                    _students.value = emptyList()
+                    Log.e(TAG, "Error obteniendo estudiantes", it)
+                }
         }
     }
 
     fun addPostPrivate(postPrivateRequest: PostPrivateRequest) {
         viewModelScope.launch {
-            announceRepository.addPostPrivate(postPrivateRequest).onSuccess {
-                Log.d(TAG, "Success: ${it.toString()}")
-            }.onFailure {
-                Log.d(TAG, "Failure: ${it.toString()}")
-            }
+            _privatePostState.value = PrivatePostState.Loading
+
+            announceRepository.addPostPrivate(postPrivateRequest)
+                .onSuccess {
+                    _privatePostState.value = PrivatePostState.Success(it)
+                }
+                .onFailure {
+                    _privatePostState.value =
+                        PrivatePostState.Error(
+                            it.message ?: "No se pudo publicar el anuncio"
+                        )
+                }
         }
     }
 }

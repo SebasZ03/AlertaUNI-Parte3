@@ -3,7 +3,7 @@
 Fuentes ejecutables: migraciones `202612080001_shared_foundation.sql` y
 `202612080002_module_contracts.sql`. Ambas están aplicadas al proyecto compartido.
 El diagrama PNG del docente se conserva como referencia histórica. Este diagrama
-describe el esquema nuevo, no una base remota ya desplegada.
+describe las tablas de las migraciones del repositorio.
 
 ```mermaid
 erDiagram
@@ -69,31 +69,47 @@ publicación, como ocurre en Supabase. Suscribir las tablas, no las vistas. Sus
 eventos contienen identidades y campos base; resolver presentación o contadores
 mediante consultas autorizadas por ID, sin descargar todo el muro.
 
-## Almacenamiento local (contrato para integrante 1)
+## Almacenamiento local en Android
+
+Room usa la base `notificaciones-db`. La migración 2 → 3 conserva la tabla de notificaciones y añade las dos tablas de publicación. Los UUID remotos se guardan como texto y no son claves foráneas entre bases.
 
 ```mermaid
 erDiagram
-    LOCAL_DRAFT {
-        string draft_id PK
-        string owner_user_id
-        string course_catalog_id
+    notificaciones {
+        int id PK
+        string cursoId
+        string mensaje
+        string fecha
+    }
+    post_drafts {
+        string ownerUserId PK
+        string courseCatalogId
         string title
         string content
-        string receiver_private
+        boolean isPrivate
+        string receiverPrivate
+        boolean allowComments
+        long updatedAt
     }
-    LOCAL_PENDING_POST {
-        string request_id PK
-        string owner_user_id
-        string immutable_payload
-        string state
-        long remote_post_id
-        string last_error
+    pending_posts {
+        string requestId PK
+        string ownerUserId
+        string courseCatalogId
+        string title
+        string content
+        boolean isPrivate
+        string receiverPrivate
+        boolean allowComments
+        string status
+        int attempts
+        string lastError
+        long localCreatedAt
+        long postId
+        string serverCreatedAt
     }
 ```
 
-Este último es un contrato propuesto para Room, todavía no tablas Android
-implementadas. El borrador no se envía al reconectar. El pendiente conserva la
-misma solicitud en todos sus reintentos y no se procesa con otra identidad.
+Cada cuenta tiene como máximo un borrador. Enviar inserta un pendiente y elimina el borrador en una transacción. El Worker mantiene el mismo UUID en cada reintento y comprueba la identidad del autor. La confirmación añade la fecha y el identificador del servidor.
 
 ## Contrato ampliado para módulos
 
