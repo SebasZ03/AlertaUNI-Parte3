@@ -38,7 +38,7 @@ Ahora hay cinco docentes y cinco estudiantes en total.
 | 1704260 | Aspectos Formales de Especificación y Verificación | docente4 | estudiante4, estudiante1 | A |
 
 Son **ocho asignaturas, nueve cursos ofrecidos y diecisiete matrículas** contando
-el grupo A original de IDNP y su matrícula de evaluación. Cada nuevo docente ve
+la sección A original de IDNP y su matrícula de evaluación. Cada nuevo docente ve
 dos cursos y cada nuevo estudiante cuatro. No es un error que cada usuario vea
 solo parte del catálogo: el servidor filtra por asignación o matrícula.
 

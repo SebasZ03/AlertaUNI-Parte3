@@ -1,7 +1,7 @@
 # AlertaUNI
 
 **Proyecto integrador, Parte 3**<br>
-Introducción al Desarrollo de Nuevas Plataformas · Grupo A · 2026-B<br>
+Introducción al Desarrollo de Nuevas Plataformas · Grupo A8 · 2026-B<br>
 Escuela Profesional de Ingeniería de Sistemas · Universidad Nacional de San Agustín de Arequipa
 
 AlertaUNI es una aplicación Android de comunicación académica. El docente abre la matrícula de su grupo, publica avisos y responde consultas. El estudiante se incorpora con un código o QR y consulta desde un solo muro los anuncios de sus cursos. Las conversaciones quedan asociadas a cada publicación.
