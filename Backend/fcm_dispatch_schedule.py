@@ -1,4 +1,4 @@
-"""Prepare an inactive FCM cron job; activate only after member 4's code is live."""
+"""Prepare an inactive FCM cron job or activate the deployed dispatcher."""
 from pathlib import Path
 import argparse
 import json
@@ -16,7 +16,7 @@ def main():
     args = parser.parse_args()
     config = dict(line.split('=', 1) for line in (ROOT / 'AlertaUNI/config/backend.properties').read_text().splitlines()
                   if '=' in line and not line.startswith('#'))
-    base = config['SUPABASE_URL'].rstrip('/')
+    base = config['SUPABASE_URL'].replace(r'\:', ':').rstrip('/')
     ref = urlparse(base).hostname.split('.')[0]
     cli = ROOT / '.local/supabase-cli/node_modules/.bin/supabase.cmd'
     env = {**os.environ, 'DO_NOT_TRACK': '1'}
@@ -33,7 +33,20 @@ def main():
         if not any(f.get('name') == 'service-fcm-dispatcher' and f.get('status') == 'ACTIVE'
                    and f.get('verify_jwt') is False for f in listing.get('functions', [])):
             raise SystemExit('Deploy and verify the protected dispatcher before activating its schedule.')
-        statement = "select cron.alter_job(jobid, active := true) from cron.job where jobname='alertauni-fcm-dispatch';"
+        statement = """do $activate$
+        declare dispatch_job bigint;
+        begin
+          select jobid into strict dispatch_job from cron.job
+            where jobname='alertauni-fcm-dispatch' and username=current_user;
+          if not exists (select 1 from vault.decrypted_secrets
+            where name='alertauni_fcm_dispatch_secret' and length(trim(decrypted_secret)) > 0) then
+            raise exception 'Missing FCM dispatch secret';
+          end if;
+          perform cron.alter_job(dispatch_job, active := true);
+          if not exists (select 1 from cron.job where jobid=dispatch_job and active) then
+            raise exception 'FCM schedule is inactive';
+          end if;
+        end $activate$;"""
     else:
         def quote(value):
             return "'" + value.replace("'", "''") + "'"

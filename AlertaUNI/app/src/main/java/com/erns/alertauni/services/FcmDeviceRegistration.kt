@@ -41,7 +41,7 @@ class FcmDeviceRegistration @Inject constructor(
         scope.launch {
             session.state.collectLatest { state ->
                 val user = (state as? SharedSessionState.Authorized)?.user ?: return@collectLatest
-                registerWithRetry(user.id) { currentToken() }
+                registerWithRetry(user.id)
             }
         }
     }
@@ -49,61 +49,34 @@ class FcmDeviceRegistration @Inject constructor(
     fun onTokenRefreshed(token: String) {
         scope.launch {
             if (token.isBlank()) return@launch
-            dataStore.saveFCMToken(token)
             val user = (session.state.value as? SharedSessionState.Authorized)?.user ?: return@launch
-            registerWithRetry(user.id) { token }
+            registerWithRetry(user.id)
         }
     }
 
-    private suspend fun currentToken(): String {
-        val storedToken = dataStore.getFCMToken()
-        return if (storedToken.isNotBlank()) {
-            storedToken
-        } else {
-            Tasks.await(FirebaseMessaging.getInstance().token)
-        }
-    }
-
-    private suspend fun registerWithRetry(userId: String, tokenProvider: suspend () -> String) {
+    private suspend fun registerWithRetry(userId: String) {
         var backoffMillis = INITIAL_RETRY_DELAY_MS
         while (currentUserId() == userId) {
-            val registered = try {
-                val token = tokenProvider()
-                if (token.isBlank()) throw IllegalStateException("FCM token is empty")
-                dataStore.saveFCMToken(token)
-                registerToken(userId, token)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logRegistrationFailure(e)
-                false
-            }
-
-            if (registered || currentUserId() != userId) return
-            delay(backoffMillis)
-            backoffMillis = (backoffMillis * 2).coerceAtMost(MAX_RETRY_DELAY_MS)
-        }
-    }
-
-    private suspend fun registerToken(userId: String, token: String): Boolean {
-        try {
-            return registrationMutex.withLock {
-                val currentUser = (session.state.value as? SharedSessionState.Authorized)?.user
-                if (currentUser?.id != userId) {
-                    true
-                } else {
+            try {
+                registrationMutex.withLock {
+                    if (currentUserId() != userId) return
+                    // Firebase mantiene su propia cache y puede rotar el token entre reintentos.
+                    val token = Tasks.await(FirebaseMessaging.getInstance().token)
+                    check(token.isNotBlank())
+                    if (currentUserId() != userId) return
                     supabaseClient.get().functions.invoke(ApiConstants.REGISTER_DEVICE, buildJsonObject {
                         put("installation_id", dataStore.installationId())
                         put("fcm_token", token)
                     })
-                    true
                 }
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logRegistrationFailure(e)
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logRegistrationFailure(e)
-            return false
+            delay(backoffMillis)
+            backoffMillis = (backoffMillis * 2).coerceAtMost(MAX_RETRY_DELAY_MS)
         }
     }
 

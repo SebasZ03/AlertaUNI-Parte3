@@ -26,7 +26,6 @@ class DataStoreHelper @Inject constructor(
         val GOOGLE_TOKEN_KEY = stringPreferencesKey("GOOGLE_TOKEN_KEY")
         val SESSION_TOKEN_KEY = stringPreferencesKey("SESSION_TOKEN_KEY")
         var USER_UID_KEY = stringPreferencesKey("USER_UID_KEY")
-        val FCM_TOKEN_KEY = stringPreferencesKey("FCM_TOKEN_KEY")
         val USER_EMAIL = stringPreferencesKey("USER_EMAIL")
         val USER_FIRSTNAME = stringPreferencesKey("USER_FIRSTNAME")
         val USER_SURNAME = stringPreferencesKey("USER_SURNAME")
@@ -70,24 +69,6 @@ class DataStoreHelper @Inject constructor(
     suspend fun clearSessionToken() {
         dataStore.edit { preferences ->
             preferences.remove(SESSION_TOKEN_KEY)
-        }
-    }
-
-    suspend fun saveFCMToken(token: String) {
-        dataStore.edit { preferences ->
-            preferences[FCM_TOKEN_KEY] = token
-        }
-    }
-
-    suspend fun getFCMToken(): String {
-        return dataStore.data.map { preferences ->
-            preferences[FCM_TOKEN_KEY] ?: ""
-        }.first()
-    }
-
-    suspend fun clearFCMToken() {
-        dataStore.edit { preferences ->
-            preferences.remove(FCM_TOKEN_KEY)
         }
     }
 

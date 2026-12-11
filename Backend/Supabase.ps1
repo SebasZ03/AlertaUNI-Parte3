@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Login', 'List', 'Deploy')]
+    [ValidateSet('Login', 'List', 'Deploy', 'DeployFcm')]
     [string]$Action = 'Login'
 )
 $ErrorActionPreference = 'Stop'
@@ -25,6 +25,7 @@ if ($Action -eq 'Login') {
 $configPath = Join-Path $repoRoot 'AlertaUNI\local.properties'
 if (-not (Test-Path -LiteralPath $configPath)) { throw 'Falta AlertaUNI/local.properties.' }
 $urlLine = Get-Content -LiteralPath $configPath | Where-Object { $_ -match '^SUPABASE_URL=' } | Select-Object -First 1
+$urlLine = ([string]$urlLine).Replace('\:', ':')
 if (-not $urlLine -or $urlLine -notmatch '^SUPABASE_URL=https://([a-z0-9]{20})\.supabase\.co/?$') {
     throw 'SUPABASE_URL debe apuntar al proyecto Supabase alojado del equipo.'
 }
@@ -34,6 +35,8 @@ Push-Location $PSScriptRoot
 try {
     if ($Action -eq 'List') {
         & $cliPath functions list "--remote=$projectRef"
+    } elseif ($Action -eq 'DeployFcm') {
+        & $cliPath functions deploy service-fcm-dispatcher "--remote=$projectRef" --use-api --no-verify-jwt --yes
     } else {
         # No database push, no pruning or deletion of remote functions.
         # User routes validate Auth in endpoint(); dispatcher validates its server secret.
