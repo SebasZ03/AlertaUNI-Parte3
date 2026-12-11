@@ -108,14 +108,22 @@ class WallViewModel @Inject constructor(
     private val archiveMode = MutableStateFlow(false)
     private val archiveFilters = MutableStateFlow(WallFilters())
 
+    private val courseLabels = MutableStateFlow<Map<String, String>>(emptyMap())
+    fun setCourseLabels(labels: Map<String, String>) { courseLabels.value = labels }
+
     fun toggleArchive() { archiveMode.value = !archiveMode.value }
 
     /** Filtrado en el ViewModel (no en la composición): se recalcula solo si cambian datos o filtros. */
-    val screen: StateFlow<WallScreenState> = combine(_uiState, _filters, archiveFilters, archiveMode) { source, active, saved, mode ->
+    val screen: StateFlow<WallScreenState> = combine(_uiState, _filters, archiveFilters, archiveMode, courseLabels) { source, active, saved, mode, labels ->
         val archived = source.isProfessor && mode
         val filters = if (archived) saved else active
         val wall = if (!source.isProfessor) source else source.copy(items = source.items.filter {
             ((it as? WallItem.Confirmed)?.post?.archived == true) == archived
+        }.map { item ->
+            if (item !is WallItem.Pending) item else {
+                val label = labels[item.pending.courseCatalogId] ?: item.pending.courseCode
+                item.copy(pending = item.pending.copy(courseCode = label))
+            }
         })
         WallScreenState(
             wall = wall,

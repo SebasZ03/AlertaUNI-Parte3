@@ -1,5 +1,6 @@
 package com.erns.alertauni.screen.course
 
+import com.erns.alertauni.screen.wall.courseLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,10 +102,10 @@ private fun CourseCard(course: StudentEnrollment, showProfessor: Boolean, manage
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CourseChip(course.courseCode)
+                CourseChip(courseLabel(course.courseName, course.courseCode))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Grupo ${course.groupType} · ${course.courseType}",
+                    "${course.courseCode} · Grupo ${course.groupType} · ${course.courseType}",
                     style = MaterialTheme.typography.labelMedium,
                     color = WallColors.Muted,
                     maxLines = 1,

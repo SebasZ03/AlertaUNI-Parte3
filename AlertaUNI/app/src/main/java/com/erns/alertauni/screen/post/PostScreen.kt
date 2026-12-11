@@ -1,5 +1,6 @@
 package com.erns.alertauni.screen.post
 
+import com.erns.alertauni.screen.wall.courseLabel
 import com.erns.alertauni.screen.contact.ContactViewModel
 import com.erns.alertauni.data.model.CourseCatalogRequest
 import androidx.compose.foundation.background
@@ -111,6 +112,9 @@ fun PostScreen(
     }
     val screen by wallViewModel.screen.collectAsState()
     val catalogCourses by postViewModel.catalogCourses.collectAsState()
+    LaunchedEffect(catalogCourses) {
+        wallViewModel.setCourseLabels(catalogCourses.associate { it.id to courseLabel(it.courseName, it.courseCode) })
+    }
     val scope = rememberCoroutineScope()
     val showAddDialog = remember { mutableStateOf(false) }
 

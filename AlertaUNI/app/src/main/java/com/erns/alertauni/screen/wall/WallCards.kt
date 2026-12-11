@@ -116,7 +116,7 @@ fun ConfirmedPostCard(
     ) {
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CourseChip(post.courseCode)
+                CourseChip(courseLabel(post.courseName, post.courseCode))
                 Spacer(Modifier.width(8.dp))
                 VisibilityIcon(post.isPrivate)
                 Spacer(Modifier.width(4.dp))

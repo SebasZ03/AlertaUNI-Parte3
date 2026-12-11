@@ -42,7 +42,7 @@ object WallFilter {
         .mapNotNull { item ->
             val id = item.courseCatalogId().takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val code = when (item) {
-                is WallItem.Confirmed -> item.post.courseCode
+                is WallItem.Confirmed -> courseLabel(item.post.courseName, item.post.courseCode)
                 is WallItem.Pending -> item.pending.courseCode
             }
             CourseOption(id, code.ifBlank { id })
@@ -70,10 +70,10 @@ object WallFilter {
     private fun searchableText(item: WallItem, recipientNames: Map<String, String>): String = normalize(
         when (item) {
             is WallItem.Confirmed -> with(item.post) {
-                listOf(title, content, courseCode, courseName.orEmpty(), authorName.orEmpty(),
+                listOf(title, content, courseCode, courseLabel(courseName, courseCode), courseName.orEmpty(), authorName.orEmpty(),
                     receiverPrivate?.let { recipientNames[it] }.orEmpty())
             }
-            is WallItem.Pending -> with(item.pending) { listOf(title, content, courseCode) }
+            is WallItem.Pending -> with(item.pending) { listOf(title, content, courseCode, courseCatalogId) }
         }.joinToString(" ")
     )
 

@@ -1,5 +1,6 @@
 package com.erns.alertauni.screen.contact
 
+import com.erns.alertauni.screen.wall.courseLabel
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -165,7 +166,7 @@ fun TeacherCourseList(courses: List<StudentEnrollment>, courseSelected: MutableS
                     onClick = {
                         courseSelected.value = course.course_catalog_id
                     },
-                    label = { Text(course.courseCode) }
+                    label = { Text(courseLabel(course.courseName, course.courseCode)) }
                 )
             }
         }

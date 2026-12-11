@@ -1,5 +1,6 @@
 package com.erns.alertauni.screen.detail
 
+import com.erns.alertauni.screen.wall.courseLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,7 @@ fun PostDetailScreen(
     Column(Modifier.fillMaxSize().background(WallColors.Background)) {
         AppTopBar(
             title = "Anuncio",
-            subtitle = (state as? PostDetailViewModel.DetailState.Found)?.post?.courseCode,
+            subtitle = (state as? PostDetailViewModel.DetailState.Found)?.post?.let { courseLabel(it.courseName, it.courseCode) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -119,7 +120,7 @@ private fun PostDetailContent(state: PostDetailViewModel.DetailState.Found, onOp
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CourseChip(post.courseCode)
+                    CourseChip(courseLabel(post.courseName, post.courseCode))
                     if (!post.courseName.isNullOrBlank()) {
                         Spacer(Modifier.width(8.dp))
                         Text(post.courseName, style = MaterialTheme.typography.labelLarge, color = WallColors.Muted)
@@ -134,6 +135,7 @@ private fun PostDetailContent(state: PostDetailViewModel.DetailState.Found, onOp
                         color = if (post.isPrivate) WallColors.Private else WallColors.Muted
                     )
                 }
+                Text("Código de curso · " + post.courseCode, style = MaterialTheme.typography.bodySmall, color = WallColors.Muted)
                 Text(post.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
                     text = (if (state.isMine) "Publicado por ti" else "Publicado por ${post.authorName?.takeIf { it.isNotBlank() } ?: "el docente"}") +
