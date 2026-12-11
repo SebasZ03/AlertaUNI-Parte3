@@ -6,10 +6,18 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.erns.alertauni.data.model.NotificacionEntity
 
-@Database(entities = [NotificacionEntity::class], version = 2)
+@Database(
+    entities = [
+        NotificacionEntity::class,
+        PostDraftEntity::class,
+        PendingPostEntity::class
+    ],
+    version = 3
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun notificacionDao(): NotificacionDao
-
+    abstract fun postDraftDao(): PostDraftDao
+    abstract fun pendingPostDao(): PendingPostDao
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
