@@ -25,6 +25,7 @@
             android:resource="@drawable/ic_stat_announcement" />
         <activity
             android:name=".MainActivity"
+            android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTop"
             android:exported="true"
             android:theme="@style/Theme.AlertaUNI">

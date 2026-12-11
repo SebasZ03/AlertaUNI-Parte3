@@ -4,6 +4,7 @@ import android.util.Log
 import com.erns.alertauni.data.model.PostChangeRecord
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.decodeRecord
@@ -12,6 +13,8 @@ import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
@@ -61,6 +64,20 @@ class SupabasePostRealtimeSource @Inject constructor(
                     }
                 }.onFailure { Log.w(TAG, "Evento de post no decodificable", it) }.getOrNull()
                 if (event != null) send(event)
+            }
+        }
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            // Un socket conectado aún debe recibir la confirmación de ingreso al canal.
+            client.realtime.status.collectLatest { socket ->
+                if (socket != Realtime.Status.CONNECTED) {
+                    send(PostRealtimeEvent.Interrupted)
+                } else {
+                    // Recuperar una unión que quedó a medias tras una conexión interrumpida.
+                    delay(15_000)
+                    check(channel.status.value == RealtimeChannel.Status.SUBSCRIBED) {
+                        "No se confirmó el canal del muro"
+                    }
+                }
             }
         }
         launch(start = CoroutineStart.UNDISPATCHED) {

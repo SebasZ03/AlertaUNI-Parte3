@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +40,9 @@ import com.erns.alertauni.data.model.CourseCatalogRequest
 import com.erns.alertauni.data.model.PostPrivateRequest
 import com.erns.alertauni.data.model.StudentEnrollment
 import com.erns.alertauni.data.model.StudentEntity
-import com.erns.alertauni.screen.common.SearchBoxComponent
+import com.erns.alertauni.screen.common.AppTopBar
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.erns.alertauni.ui.theme.MySurfaceColor
 
 
@@ -56,6 +59,7 @@ fun TeacherContactScreen(
     LaunchedEffect(Unit) {
         viewModel.studentEnrollmentList.collect { it ->
             courses.value = it
+            if (courseSelected.value == null) courseSelected.value = it.firstOrNull()?.course_catalog_id
         }
     }
 
@@ -73,7 +77,6 @@ fun TeacherContactScreen(
 
     val onClickNewPost: (String, String, String) -> Unit =
         { studentId, titlePost, contentPost ->
-            showAddDialog.value = false
             viewModel.addPostPrivate(
                 PostPrivateRequest(
                     courseSelected.value!!,
@@ -90,16 +93,32 @@ fun TeacherContactScreen(
         showAddDialog.value = true
     }
 
+    val publishing = viewModel.privatePostState.collectAsState().value
+    val context = LocalContext.current
+    LaunchedEffect(publishing) {
+        when (publishing) {
+            is PrivatePostState.Success -> {
+                showAddDialog.value = false
+                Toast.makeText(context, "Anuncio privado publicado", Toast.LENGTH_SHORT).show()
+                viewModel.consumePrivateResult()
+            }
+            is PrivatePostState.Error -> {
+                Toast.makeText(context, "No se pudo enviar. Revisa tu conexión.", Toast.LENGTH_LONG).show()
+                viewModel.consumePrivateResult()
+            }
+            else -> Unit
+        }
+    }
     if (showAddDialog.value) {
         AddCommentPrivateDialog(
-            onDismiss = { showAddDialog.value = false },
-            studentSelected.value!!,
+            onDismiss = { if (publishing !is PrivatePostState.Loading) showAddDialog.value = false },
+            sending = publishing is PrivatePostState.Loading,
+            studentEntity = studentSelected.value!!,
             onClickNewPost = onClickNewPost,
         )
     }
 
     TeacherContactScreenLayout(
-        "Ernesto Suarez",
         "Contactos",
         courses.value,
         students.value,
@@ -111,7 +130,6 @@ fun TeacherContactScreen(
 
 @Composable
 fun TeacherContactScreenLayout(
-    username: String,
     title: String,
     courses: List<StudentEnrollment>,
     students: List<StudentEntity>,
@@ -119,10 +137,10 @@ fun TeacherContactScreenLayout(
     onClickAddComment: (StudentEntity) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        SearchBoxComponent(username, title)
+        AppTopBar(title, "Estudiantes por curso")
         TeacherCourseList(courses, courseSelected)
         LazyColumn() {
-            items(students) { student ->
+            items(students.filter { it.course_catalog_id == courseSelected.value }) { student ->
                 TeacherContactStudentCard(student, onClickAddComment)
             }
         }
@@ -132,27 +150,26 @@ fun TeacherContactScreenLayout(
 
 @Composable
 fun TeacherCourseList(courses: List<StudentEnrollment>, courseSelected: MutableState<String?>) {
-    val courseTitle = remember { mutableStateOf("") }
+    val courseTitle = courses.firstOrNull { it.course_catalog_id == courseSelected.value }?.courseName.orEmpty()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             courses.forEach { course ->
                 val isSelected =
                     course.course_catalog_id == courseSelected.value //selectedOptions.value.contains(course.course_catalog_id)
                 FilterChip(
                     selected = isSelected,
                     onClick = {
-                        courseTitle.value = course.courseName
                         courseSelected.value = course.course_catalog_id
                     },
                     label = { Text(course.courseCode) }
                 )
             }
         }
-        Text(text = courseTitle.value)
+        Text(text = courseTitle)
     }
 
 }
@@ -206,7 +223,7 @@ fun TeacherContactStudentCard(
 
                 Text(
                     text = studentEntity.email,
-                    fontSize = 18.sp,
+                    fontSize = 14.sp,
                     modifier = Modifier.clickable {
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "message/rfc822" // asegura que solo apps de correo lo manejen

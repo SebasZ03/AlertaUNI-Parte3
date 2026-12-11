@@ -52,6 +52,11 @@ class PostViewModel @Inject constructor(
     private val draftChanges = MutableStateFlow<PostDraftEntity?>(null)
     private var currentOwnerId: String? = null
 
+    private var catalogJob: kotlinx.coroutines.Job? = null
+    private val _catalogStatus = MutableStateFlow(CatalogStatus.LOADING)
+    val catalogStatus = _catalogStatus.asStateFlow()
+    enum class CatalogStatus { LOADING, READY, ERROR }
+
     init {
         // Detectar la cuenta autorizada y recuperar su borrador.
         viewModelScope.launch {
@@ -306,14 +311,23 @@ class PostViewModel @Inject constructor(
         }
     }
 
+    fun retryCatalog() {
+        currentOwnerId?.let { getCourseCatalog(it) }
+    }
+
     private fun getCourseCatalog(ownerId: String) {
-        viewModelScope.launch {
-            repository.getCourseCatalog().onSuccess { courses ->
-                if (currentOwnerId == ownerId) _catalogCourses.value = courses
+        catalogJob?.cancel()
+        _catalogStatus.value = CatalogStatus.LOADING
+        catalogJob = viewModelScope.launch {
+            val result = repository.getCourseCatalog()
+            if (currentOwnerId != ownerId) return@launch
+            result.onSuccess {
+                _catalogCourses.value = it
+                _catalogStatus.value = CatalogStatus.READY
             }.onFailure {
-                Log.d(TAG, "Error loading course catalog: ${it.message}")
+                if (it is CancellationException) throw it
+                _catalogStatus.value = CatalogStatus.ERROR
             }
         }
-
     }
 }

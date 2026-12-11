@@ -58,19 +58,7 @@ class PostRepositoryImpl @Inject constructor(
     override suspend fun getCourseCatalog(): Result<List<CatalogCourseEntity>> {
         return try {
             val success = postDataSource.callCourseCatalogEndpoint()
-            if (success.data.isNotEmpty()) {
-//                val catalogCourses = success.data.map { course ->
-//                    CatalogCourseEntity(
-//                        id = course.id,
-//                        courseCode = course.courseCode,
-//                        courseName = course.courseName
-//                    )
-//                }
-//                Result.success(catalogCourses)
-                Result.success(success.data)
-            } else {
-                Result.failure(Exception("The course catalog is empty"))
-            }
+            Result.success(success.data)
         } catch (e: Exception) {
             Result.failure(e)
         }

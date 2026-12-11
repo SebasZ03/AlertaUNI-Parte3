@@ -76,7 +76,12 @@ class ContactViewModel @Inject constructor(
         }
     }
 
+    fun consumePrivateResult() {
+        _privatePostState.value = PrivatePostState.Idle
+    }
+
     fun addPostPrivate(postPrivateRequest: PostPrivateRequest) {
+        if (_privatePostState.value is PrivatePostState.Loading) return
         viewModelScope.launch {
             _privatePostState.value = PrivatePostState.Loading
 

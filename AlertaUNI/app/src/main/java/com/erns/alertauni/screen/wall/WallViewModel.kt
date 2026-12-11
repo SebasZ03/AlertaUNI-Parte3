@@ -169,6 +169,7 @@ class WallViewModel @Inject constructor(
         private var syncJob: Job? = null
         private var synced = false
         private val detailsInFlight = HashSet<Long>()
+        private val updatesDuringDetail = mutableMapOf<Long, PostChangeRecord>()
         private val requestedCourses = HashSet<String>()
 
         suspend fun run() {
@@ -257,6 +258,9 @@ class WallViewModel @Inject constructor(
             when (event) {
                 is PostRealtimeEvent.Inserted -> onInserted(event.record, buffered)
                 is PostRealtimeEvent.Updated -> {
+                    if (event.record.post_id in detailsInFlight) {
+                        updatesDuringDetail[event.record.post_id] = event.record
+                    }
                     confirmed = WallMerger.applyUpdate(confirmed, event.record, buffered)
                     publish()
                 }
@@ -277,6 +281,7 @@ class WallViewModel @Inject constructor(
                 Log.i(REQUEST_TAG, "GET_POST_DETAIL post_id=$id (INSERT en vivo, sin GET_POSTS)")
                 val result = postRepository.getPostDetail(id)
                 detailsInFlight.remove(id)
+                val update = updatesDuringDetail.remove(id)
                 result.onSuccess { post ->
                     confirmed = WallMerger.upsert(confirmed, post)
                 }.onFailure { e ->
@@ -288,6 +293,8 @@ class WallViewModel @Inject constructor(
                         confirmed = WallMerger.upsert(confirmed, WallMerger.fromRecord(record))
                     }
                 }
+                // Un comentario puede llegar antes que la respuesta HTTP del anuncio.
+                if (update != null) confirmed = WallMerger.applyUpdate(confirmed, update, buffered = true)
                 publish()
                 resolveRecipients()
             }

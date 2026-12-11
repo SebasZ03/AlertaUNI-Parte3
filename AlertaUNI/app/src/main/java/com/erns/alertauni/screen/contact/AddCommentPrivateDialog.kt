@@ -2,6 +2,9 @@ package com.erns.alertauni.screen.contact
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +44,7 @@ import com.erns.alertauni.ui.theme.MySurfaceColor
 @Composable
 fun AddCommentPrivateDialog(
     onDismiss: () -> Unit,
+    sending: Boolean = false,
     studentEntity: StudentEntity,
     onClickNewPost: (String, String, String) -> Unit
 ) {
@@ -50,6 +54,7 @@ fun AddCommentPrivateDialog(
     val maxWords = 280
 
     AlertDialog(
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         containerColor = MySurfaceColor,
         title = {
@@ -77,6 +82,7 @@ fun AddCommentPrivateDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -177,6 +183,7 @@ fun AddCommentPrivateDialog(
                 }
 
                 Button(
+                    enabled = !sending && titlePost.value.isNotBlank() && contentPost.value.isNotBlank(),
                     onClick = {
                         if (titlePost.value.isNotBlank() && contentPost.value.isNotBlank()) {
                             onClickNewPost(

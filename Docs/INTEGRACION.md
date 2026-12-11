@@ -35,9 +35,37 @@ La prueba remota se repite con `python Backend/tests/check_publication.py --writ
 
 En el emulador API 37, `PublicationTest` pasó tres pruebas Compose con datos simulados. Se verificó publicación pública sin comentarios, selección privada con cambio de curso y regreso a público sin destinatario residual. El formulario permite desplazarse, evita publicar mientras se procesa el envío y requiere un destinatario de la lista vigente. La consulta de destinatarios se inicia en modo privado y descarta respuestas atrasadas.
 
-También pasaron 45 pruebas JVM, 16 pruebas Node y 61 comprobaciones SQL en PostgreSQL 17 aislado, además de la prueba de publicación concurrente. Las pruebas Compose comprobaron los datos entregados al pulsar Publicar. Las escrituras reales se hicieron desde el cliente de pruebas HTTP. Queda comprobar el recorrido completo desde Android por Room y WorkManager hasta la aparición en otro dispositivo.
+También pasaron 45 pruebas JVM, 16 pruebas Node y 61 comprobaciones SQL en PostgreSQL 17 aislado, además de la prueba de publicación concurrente. Las pruebas Compose comprobaron los datos entregados al pulsar Publicar. Las escrituras reales se hicieron desde el cliente de pruebas HTTP. El recorrido desde Android se probó en la fase 2.
 
-## Ensayo pendiente en orden de ejecución
+## Fase 2 · Muros, cursos y eventos
+
+Se usaron únicamente los dos emuladores existentes, en vertical y con API 37. En Small Phone (720 × 1280) se inició sesión con docente1 y en Medium Phone (1080 × 2400) con estudiante1. Se probó el curso 1704252-2026B-A. Las fechas que se muestran son locales de Lima.
+
+| Prueba | Resultado observado |
+|---|---|
+| Cursos | Docente1 vio 1704252 y 1704254. Estudiante1 vio ambos más 1704259 y 1704260. |
+| Creación en Android | El formulario del muro generó el público 19 y el privado 21 para estudiante1. Room mostró el estado local y WorkManager terminó ambos envíos con éxito. |
+| Orden y reconciliación | Los dos muros mostraron el 21 antes del 19, una tarjeta por publicación. Al consultar el servidor como estudiante2 solo apareció el 19. Como estudiante3 no se vio ninguno de estos dos anuncios. |
+| Búsqueda y filtros | Tras el anuncio 19 había cinco públicos y cuatro privados en el muro de estudiante1. Buscar Android devolvió una coincidencia. El filtro por curso se comprobó en pruebas JVM, ya que el muro solo contenía anuncios de una oferta. |
+| Inserción | A las 04:26:57 el emulador docente recibió el INSERT del 21 y registró GET_POST_DETAIL de ese ID. El estudiante recibió los dos anuncios automáticamente tras reconexiones, sin intervención manual. |
+| Contador | Se añadieron dos comentarios desde el emulador y un tercero desde el cliente de pruebas al privado 21. En la última prueba el contador del estudiante pasó de 2 a 3 con el canal activo y cero consultas WallRequests durante la medición. No se abrió el hilo del estudiante para obtener ese incremento. |
+| Revisión visual | Se comprobaron acceso, muro, detalle, cursos, contactos, comentarios y teclado en los dos tamaños. El formulario docente se probó manualmente en el pequeño y con pruebas Compose en ambos. |
+
+**Límite observado.** Se registraron cortes de WebSocket y tiempos de espera de Supabase. Al reconectar se resincroniza el muro para recuperar eventos perdidos. Se verificó la inserción incremental en ambos perfiles. Para aislar la recepción en el estudiante, se creó el privado 22 desde el cliente HTTP de pruebas con el canal conectado. El estudiante lo vio primero sin navegar ni refrescar. El registro de esa ventana contiene solo la consulta de detalle siguiente.
+
+```text
+04:36:28.467 WallRequests: GET_POST_DETAIL post_id=22 (INSERT en vivo, sin GET_POSTS)
+```
+
+La conexión volvió a interrumpirse después y el anuncio siguió visible. Esto acredita la actualización incremental y la recuperación observadas, sin garantizar continuidad de red. Quedaron tres anuncios de prueba (19, 21, 22) y tres comentarios en el 21.
+
+**Regresión final.** Pasaron 46 pruebas JVM y las tres pruebas Compose de PublicationTest en cada emulador. El APK se instaló en los dos sin borrar sus datos.
+
+**Correcciones.** La app distingue fallo, carga y catálogo vacío. El botón de creación permite reintentar. La sesión de Realtime observa el socket y la confirmación del canal. Se conserva el contador si el evento de comentario llega mientras se consulta el detalle. La prueba JVM `comentarioDuranteCargaDeDetalleNoSePierde` reproduce ese orden. Los contactos del estudiante se agrupan por docente y los del profesor se filtran por curso. Se ajustaron el buscador, el botón de creación y el espacio para el teclado.
+
+Para repetir, abrir ambos muros, verificar el indicador En vivo y observar `adb -s SERIAL logcat -s WallRequests PostRealtimeSource Supabase-Realtime` en cada dispositivo. Publicar en el curso de prueba con autorización. Comprobar el ID en el detalle, la ausencia de una segunda tarjeta y que no haya GET_POSTS entre el INSERT y la actualización salvo reconexión. No compartir registros crudos con identificadores o claves.
+
+## Ensayos para la sustentación
 
 Cada fila requiere evidencia funcional con el APK integrado. Registrar dispositivo, usuario, versión, pasos, hora y resultado sin incluir claves ni tokens.
 

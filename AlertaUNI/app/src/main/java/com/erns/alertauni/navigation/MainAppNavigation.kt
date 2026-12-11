@@ -112,12 +112,17 @@ fun MainMenuScreen(
     }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             // Enrollment is administrative; only professors create announcements.
             if (userType == "PROFESSOR" && currentDestination == RouteMainMenu.Posts.route) {
                 // Botón con texto: un «+» circular sin etiqueta era ambiguo para el docente.
-                ExtendedFloatingActionButton(
+                if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400) {
+                    androidx.compose.material3.FloatingActionButton(onClick = fabAction.value) {
+                        Icon(Icons.Default.Add, contentDescription = "Crear anuncio")
+                    }
+                } else ExtendedFloatingActionButton(
                     onClick = fabAction.value,
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     text = { Text("Crear anuncio") }
@@ -125,7 +130,7 @@ fun MainMenuScreen(
             }
         },
         bottomBar = {
-            NavigationBar {
+            if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) NavigationBar {
                 val currentDestination =
                     navController.currentBackStackEntryAsState().value?.destination
                 items.forEach { screen ->
@@ -148,7 +153,7 @@ fun MainMenuScreen(
         NavHost(
             navController = navController,
             startDestination = RouteMainMenu.Posts.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
         ) {
             composable(RouteMainMenu.Posts.route) {
                 PostScreen(

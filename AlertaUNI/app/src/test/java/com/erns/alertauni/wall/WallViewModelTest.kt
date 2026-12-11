@@ -294,4 +294,21 @@ class WallViewModelTest {
         runCurrent()
         assertEquals("", vm.filters.value.query)
     }
+
+    @Test
+    fun comentarioDuranteCargaDeDetalleNoSePierde() = runTest(dispatcher) {
+        val vm = ready()
+        posts.details[9] = post(9)
+        val gate = CompletableDeferred<Unit>()
+        posts.detailGate = gate
+        realtime.send(PROFESSOR.id, PostRealtimeEvent.Inserted(record(9)))
+        runCurrent()
+        realtime.send(PROFESSOR.id, PostRealtimeEvent.Updated(record(9, count = 1)))
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, (vm.uiState.value.items.single() as WallItem.Confirmed).post.countComments)
+        assertEquals(1, posts.getPostsCalls)
+        assertEquals(listOf(9L), posts.detailCalls)
+    }
 }

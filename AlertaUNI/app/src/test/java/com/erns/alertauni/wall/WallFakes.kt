@@ -87,6 +87,7 @@ class FakePostRepository : PostRepository {
     val details = mutableMapOf<Long, PostEntity>()
     var detailFailure: Throwable? = null
     var getPostsCalls = 0
+    var detailGate: CompletableDeferred<Unit>? = null
     val detailCalls = mutableListOf<Long>()
 
     override suspend fun getPosts(): Result<List<PostEntity>> {
@@ -97,6 +98,7 @@ class FakePostRepository : PostRepository {
 
     override suspend fun getPostDetail(postId: Long): Result<PostEntity> {
         detailCalls += postId
+        detailGate?.await()
         detailFailure?.let { return Result.failure(it) }
         return details[postId]?.let { Result.success(it) } ?: Result.failure(PostNotAvailableException(postId))
     }

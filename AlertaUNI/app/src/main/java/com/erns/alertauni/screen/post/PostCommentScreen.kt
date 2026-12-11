@@ -6,7 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import com.erns.alertauni.screen.wall.WallFormat
+import com.erns.alertauni.screen.wall.WallMerger
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.erns.alertauni.data.model.CommentEntity
-import com.erns.alertauni.screen.common.SearchBoxComponent
+import com.erns.alertauni.screen.common.AppTopBar
 
 @Composable
 fun PostCommentScreen(
@@ -93,7 +94,7 @@ fun CommentScreenLayout(
         modifier = Modifier
             .fillMaxSize()
     ) {
-        SearchBoxComponent(username, title)
+        AppTopBar(title, username)
         val listState = rememberLazyListState()
         LaunchedEffect(comments.size) {
             // Only follow new messages if the user is already at the bottom.
@@ -224,7 +225,7 @@ fun MessageBubble(message: CommentEntity) {
                     textAlign = if (message.isMine) TextAlign.End else TextAlign.Start
                 )
                 Text(
-                    text = message.publishedDate,
+                    text = WallMerger.parseInstant(message.publishedDate)?.let { WallFormat.date(it) } ?: message.publishedDate,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.Gray,
                     modifier = Modifier.align(if (message.isMine) Alignment.End else Alignment.Start)

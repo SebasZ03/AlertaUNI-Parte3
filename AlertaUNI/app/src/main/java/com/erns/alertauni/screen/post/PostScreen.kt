@@ -104,14 +104,23 @@ fun PostScreen(
     val scope = rememberCoroutineScope()
     val showAddDialog = remember { mutableStateOf(false) }
 
+    val catalogStatus by postViewModel.catalogStatus.collectAsState()
     val onClickFloatingActionButton: () -> Unit = {
-        if (catalogCourses.isNotEmpty()) {
-            showAddDialog.value = true
-        } else {
-            scope.launch {
-                snackbarHostState.showSnackbar("Debes tener al menos un curso asignado para crear un anuncio.")
-            }
+        if (catalogStatus == PostViewModel.CatalogStatus.ERROR) postViewModel.retryCatalog()
+        showAddDialog.value = true
+    }
+
+    LaunchedEffect(showAddDialog.value, catalogStatus) {
+        if (!showAddDialog.value || catalogCourses.isNotEmpty()) return@LaunchedEffect
+        val message = when (catalogStatus) {
+            PostViewModel.CatalogStatus.LOADING -> "Consultando cursos…"
+            PostViewModel.CatalogStatus.ERROR -> "No se pudieron cargar los cursos. Pulsa Crear anuncio para reintentar."
+            PostViewModel.CatalogStatus.READY -> "No tienes cursos asignados para publicar."
         }
+        if (catalogStatus != PostViewModel.CatalogStatus.LOADING) {
+            showAddDialog.value = false
+            scope.launch { snackbarHostState.showSnackbar(message) }
+        } else snackbarHostState.showSnackbar(message)
     }
 
     // SideEffect: tras cada composición exitosa, publica la acción vigente del FAB en el
@@ -191,7 +200,11 @@ fun WallContent(screen: WallScreenState, actions: WallActions) {
     Column(Modifier.fillMaxSize().background(WallColors.Background)) {
         AppTopBar(
             title = if (wall.isProfessor) "Anuncios de mis cursos" else "Anuncios",
-            subtitle = (if (wall.isProfessor) "Docente" else "Estudiante") + " · " + liveLabel(wall.live),
+            subtitle = (if (wall.isProfessor) "Docente" else "Estudiante") + " · " + when (wall.status) {
+                is WallStatus.Error -> "Sin sincronizar"
+                WallStatus.Loading -> "Cargando…"
+                else -> liveLabel(wall.live)
+            },
             subtitleColor = if (wall.live == LiveStatus.LIVE) MyPrimaryForegroundColor
             else MyPrimaryForegroundColor.copy(alpha = 0.75f)
         )
@@ -200,7 +213,7 @@ fun WallContent(screen: WallScreenState, actions: WallActions) {
             when {
                 wall.items.isEmpty() && status is WallStatus.Loading -> LoadingState("Cargando anuncios…")
                 wall.items.isEmpty() && status is WallStatus.Error -> MessageState(
-                    title = "No se pudieron cargar los anuncios",
+                    title = "Muro no disponible",
                     message = status.message,
                     actionLabel = "Reintentar",
                     onAction = actions.onRetry
@@ -360,7 +373,7 @@ private fun WallFiltersHeader(
             value = filters.query,
             onValueChange = actions.onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Buscar por título, contenido o curso") },
+            placeholder = { Text("Buscar anuncios o cursos") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (filters.query.isNotEmpty()) {

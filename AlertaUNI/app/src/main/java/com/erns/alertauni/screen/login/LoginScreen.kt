@@ -1,6 +1,8 @@
 package com.erns.alertauni.screen.login
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,7 +30,7 @@ fun LoginScreen(
     LaunchedEffect(session) {
         (session as? SharedSessionState.Authorized)?.let { onLoginSuccess(it.user.role) }
     }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text("AlertaUNI", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(20.dp))
