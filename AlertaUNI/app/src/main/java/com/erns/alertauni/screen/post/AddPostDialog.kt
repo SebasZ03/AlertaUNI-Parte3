@@ -82,6 +82,8 @@ fun AddPostDialog(
     val maxTitle = 200
     val maxContent = 20000
     val allowComments = remember { mutableStateOf(true) }
+    val audienceChosen = remember { mutableStateOf(false) }
+    val reviewing = remember { mutableStateOf(false) }
     val isPrivate = remember { mutableStateOf(false) }
     val restoredDraftOwner = remember { mutableStateOf<String?>(null) }
 
@@ -150,13 +152,39 @@ fun AddPostDialog(
     }
 
     val canPublish =
-        !submitting && selectedCourse != null &&
+        audienceChosen.value && !submitting && selectedCourse != null &&
                 titlePost.value.isNotBlank() &&
                 contentPost.value.isNotBlank() &&
                 titlePost.value.length <= 200 &&
                 contentPost.value.length <= 20000 &&
                 (!isPrivate.value || selectedStudent != null)
 
+    if (reviewing.value) {
+        AlertDialog(
+            onDismissRequest = { if (!submitting) reviewing.value = false },
+            title = { Text("Revisar anuncio") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(selectedCourse?.courseName.orEmpty(), fontWeight = FontWeight.Bold)
+                    Text(if (isPrivate.value) "Privado · " + (selectedStudent?.let {
+                        it.firstname + " " + it.surname + " · " + it.codigo
+                    } ?: "Selecciona otra vez al estudiante") else "Público · Todos los estudiantes del curso")
+                    Text(titlePost.value.trim(), fontWeight = FontWeight.Bold)
+                    Text(contentPost.value.trim())
+                    Text(if (allowComments.value) "Comentarios abiertos" else "Comentarios cerrados")
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton({ reviewing.value = false }, enabled = !submitting) { Text("Editar") } },
+            confirmButton = {
+                Button(onClick = {
+                    val course = selectedCourse ?: return@Button
+                    onClickNewPost(course.id, titlePost.value.trim(), contentPost.value.trim(),
+                        isPrivate.value, receiverId.value.takeIf { isPrivate.value }, allowComments.value)
+                }, enabled = canPublish) { Text(if (submitting) "Enviando…" else "Publicar") }
+            }
+        )
+        return
+    }
     AlertDialog(
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
@@ -203,8 +231,9 @@ fun AddPostDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
-                        selected = !isPrivate.value,
+                        selected = audienceChosen.value && !isPrivate.value,
                         onClick = {
+                            audienceChosen.value = true
                             isPrivate.value = false
                             receiverId.value = null
                             notifyDraftChanged()
@@ -213,8 +242,9 @@ fun AddPostDialog(
                     )
 
                     FilterChip(
-                        selected = isPrivate.value,
+                        selected = audienceChosen.value && isPrivate.value,
                         onClick = {
+                            audienceChosen.value = true
                             isPrivate.value = true
                             notifyDraftChanged()
                         },
@@ -255,7 +285,7 @@ fun AddPostDialog(
 
                             OutlinedTextField(
                                 value = selectedStudent?.let {
-                                    "${it.firstname} ${it.surname}"
+                                    "${it.firstname} ${it.surname} · ${it.codigo}"
                                 } ?: "",
                                 onValueChange = {},
                                 readOnly = true,
@@ -282,40 +312,38 @@ fun AddPostDialog(
                             Box(Modifier.matchParentSize().testTag("recipientPicker")
                                 .clickable(enabled = selectedCourseId != null) { expandedStudents.value = true })
 
-                            DropdownMenu(
-                                expanded = expandedStudents.value,
-                                onDismissRequest = {
-                                    expandedStudents.value = false
-                                },
-                                modifier = Modifier.fillMaxWidth(0.9f)
-                            ) {
-                                studentsOfSelectedCourse.forEach { student ->
-
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                "${student.firstname} ${student.surname}"
-                                            )
-                                        },
-                                        onClick = {
-                                            receiverId.value = student.student_id
-                                            expandedStudents.value = false
-                                            notifyDraftChanged()
+                            if (expandedStudents.value) {
+                                val query = remember(selectedCourseId) { mutableStateOf("") }
+                                val matches = studentsOfSelectedCourse.filter {
+                                    (it.firstname + " " + it.surname + " " + it.codigo).contains(query.value.trim(), true)
+                                }
+                                AlertDialog(
+                                    onDismissRequest = { expandedStudents.value = false },
+                                    title = { Text("Selecciona un estudiante") },
+                                    text = {
+                                        Column {
+                                            OutlinedTextField(query.value, { query.value = it },
+                                                singleLine = true, label = { Text("Nombre o código") })
+                                            if (matches.isEmpty()) Text("Sin coincidencias. Revisa el nombre o código.")
+                                            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false)) {
+                                                items(matches.size) { index ->
+                                                    val student = matches[index]
+                                                    DropdownMenuItem(text = {
+                                                        Column {
+                                                            Text(student.firstname + " " + student.surname)
+                                                            Text(student.codigo)
+                                                        }
+                                                    }, onClick = {
+                                                        receiverId.value = student.student_id
+                                                        expandedStudents.value = false
+                                                        notifyDraftChanged()
+                                                    })
+                                                }
+                                            }
                                         }
-                                    )
-                                }
-
-                                if (studentsOfSelectedCourse.isEmpty()) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text("No hay estudiantes disponibles")
-                                        },
-                                        onClick = {
-                                            expandedStudents.value = false
-                                        },
-                                        enabled = false
-                                    )
-                                }
+                                    },
+                                    confirmButton = { androidx.compose.material3.TextButton({ expandedStudents.value = false }) { Text("Cancelar") } }
+                                )
                             }
                         }
                     }
@@ -446,27 +474,11 @@ fun AddPostDialog(
                         contentColor = MyPrimaryColor
                     )
                 ) {
-                    Text("Cancelar", fontWeight = FontWeight.SemiBold)
+                    Text("Cerrar", fontWeight = FontWeight.SemiBold)
                 }
 
                 Button(
-                    onClick = {
-                        val course = courseCatalogSelected.value
-                            ?: return@Button
-
-                        onClickNewPost(
-                            course.id,
-                            titlePost.value.trim(),
-                            contentPost.value.trim(),
-                            isPrivate.value,
-                            if (isPrivate.value) {
-                                receiverId.value
-                            } else {
-                                null
-                            },
-                            allowComments.value
-                        )
-                    },
+                    onClick = { reviewing.value = true },
                     enabled = canPublish,
                     modifier = Modifier
                         .weight(1f)
@@ -477,7 +489,7 @@ fun AddPostDialog(
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        text = "Publicar",
+                        text = "Revisar",
                         fontWeight = FontWeight.SemiBold,
                         color = MyPrimaryForegroundColor
                     )

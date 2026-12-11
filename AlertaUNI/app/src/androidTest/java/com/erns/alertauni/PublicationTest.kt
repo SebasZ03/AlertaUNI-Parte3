@@ -24,7 +24,7 @@ class PublicationTest {
                 onCourseSelected = {}, draft = null, onDraftChanged = { _,_,_,_,_,_ -> }
             )
         }
-        ui.onNodeWithText("Publicar").assertIsNotEnabled()
+        ui.onNodeWithText("Revisar").assertIsNotEnabled()
         pick("coursePicker", "Curso A")
         ui.onNodeWithTag("postTitle").performScrollTo().performTextInput(" Aviso ")
         ui.onNodeWithTag("postContent").performScrollTo().performTextInput(" Texto ")
@@ -37,7 +37,11 @@ class PublicationTest {
 
     @Test fun publicWithoutComments() {
         setup()
+        ui.onNodeWithText("Revisar").assertIsNotEnabled()
+        ui.onNodeWithText("Público").performScrollTo().performClick()
         ui.onNodeWithTag("allowComments").performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithText("Revisar").performClick()
+        ui.runOnIdle { assertEquals(null, sent) }
         ui.onNodeWithText("Publicar").performClick()
         ui.runOnIdle { assertEquals(listOf("a","Aviso","Texto",false,null,false), sent) }
     }
@@ -45,14 +49,17 @@ class PublicationTest {
     @Test fun privateRequiresCurrentCourseRecipient() {
         setup()
         ui.onNodeWithText("Privado").performScrollTo().performClick()
-        ui.onNodeWithText("Publicar").assertIsNotEnabled()
+        ui.onNodeWithText("Revisar").assertIsNotEnabled()
         pick("recipientPicker","Ana Uno")
-        ui.onNodeWithText("Publicar").assertIsEnabled()
+        ui.onNodeWithText("Revisar").assertIsEnabled()
         pick("coursePicker","Curso B")
-        ui.onNodeWithText("Publicar").assertIsNotEnabled()
+        ui.onNodeWithText("Revisar").assertIsNotEnabled()
         ui.onNodeWithTag("recipientPicker").performScrollTo().performClick()
         ui.onNodeWithText("Ana Uno").assertDoesNotExist()
+        ui.onNodeWithText("Nombre o código").performTextInput("2")
         ui.onNodeWithText("Eva Dos").performClick()
+        ui.onNodeWithText("Revisar").performClick()
+        ui.runOnIdle { assertEquals(null, sent) }
         ui.onNodeWithText("Publicar").performClick()
         ui.runOnIdle { assertEquals(listOf("b","Aviso","Texto",true,"s2",true), sent) }
     }
@@ -62,6 +69,8 @@ class PublicationTest {
         ui.onNodeWithText("Privado").performScrollTo().performClick()
         pick("recipientPicker","Ana Uno")
         ui.onNodeWithText("Público").performScrollTo().performClick()
+        ui.onNodeWithText("Revisar").performClick()
+        ui.runOnIdle { assertEquals(null, sent) }
         ui.onNodeWithText("Publicar").performClick()
         ui.runOnIdle { assertEquals(listOf("a","Aviso","Texto",false,null,true), sent) }
     }

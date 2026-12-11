@@ -21,5 +21,7 @@ data class PostEntity(
     @SerialName("request_id") val requestId: String = "",
     @SerialName("course_catalog_id") val courseCatalogId: String = "",
     @SerialName("author_id") val authorId: String = "",
-    @SerialName("created_at") val createdAt: String = ""
+    @SerialName("created_at") val createdAt: String = "",
+    val archived: Boolean = false,
+    @SerialName("recipient_name") val recipientName: String? = null
 )

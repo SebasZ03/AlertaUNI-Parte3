@@ -115,7 +115,6 @@ fun MainMenuScreen(
         modifier = Modifier.imePadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            // Enrollment is administrative; only professors create announcements.
             if (userType == "PROFESSOR" && currentDestination == RouteMainMenu.Posts.route) {
                 // Botón con texto: un «+» circular sin etiqueta era ambiguo para el docente.
                 if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400) {
@@ -155,8 +154,11 @@ fun MainMenuScreen(
             startDestination = RouteMainMenu.Posts.route,
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
         ) {
-            composable(RouteMainMenu.Posts.route) {
+            composable(RouteMainMenu.Posts.route) { entry ->
+                val joined by entry.savedStateHandle.getStateFlow<String?>("joinedCourse", null).collectAsState()
                 PostScreen(
+                    joinedCourse = joined,
+                    onJoinedHandled = { entry.savedStateHandle["joinedCourse"] = null as String? },
                     onOpenDetail = { postId ->
                         navController.navigate(RouteScreen.PostDetail.route + "/$postId")
                     },
@@ -186,10 +188,21 @@ fun MainMenuScreen(
                     }
                 )
             ) {
-                PostCommentScreen()
+                val wall: com.erns.alertauni.screen.wall.WallViewModel = androidx.hilt.navigation.compose.hiltViewModel(
+                    navController.getBackStackEntry(RouteMainMenu.Posts.route)
+                )
+                val feed by wall.uiState.collectAsState()
+                val id = it.arguments?.getString("postId")?.toLongOrNull()
+                val item = feed.items.filterIsInstance<com.erns.alertauni.screen.wall.WallItem.Confirmed>()
+                    .firstOrNull { row -> row.post.id == id }
+                PostCommentScreen(allowComments = item?.post?.allowComments ?: true)
             }
             composable(RouteMainMenu.Courses.route) {
-                StudentCourseScreen()
+                StudentCourseScreen(onWall = { id ->
+                    val entry = navController.getBackStackEntry(RouteMainMenu.Posts.route)
+                    entry.savedStateHandle["joinedCourse"] = id
+                    navController.popBackStack(RouteMainMenu.Posts.route, false)
+                })
             }
 
             composable(RouteMainMenu.TeacherContacts.route) {

@@ -38,16 +38,11 @@ import com.erns.alertauni.screen.wall.WallColors
 import com.erns.alertauni.ui.theme.MyBorderColor
 import com.erns.alertauni.ui.theme.MySurfaceColor
 
-/**
- * Cursos registrados del estudiante (o asignados al docente).
- *
- * La matrícula es administrativa (`service-course-enroll` responde ENROLLMENT_ADMIN_ONLY):
- * el antiguo diálogo de búsqueda/inscripción por código de clase ([AddCourseDialog]) queda
- * desactivado y no se muestra. No corresponde al módulo de muros y cursos.
- */
 @Composable
-fun StudentCourseScreen(viewModel: CourseViewModel = hiltViewModel()) {
+fun StudentCourseScreen(onWall: (String) -> Unit, viewModel: CourseViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val panel by viewModel.enrollment.collectAsState()
+    panel?.let { EnrollmentDialog(it, viewModel, onWall) }
     val count = state.courses.size
 
     Column(Modifier.fillMaxSize().background(WallColors.Background)) {
@@ -56,6 +51,12 @@ fun StudentCourseScreen(viewModel: CourseViewModel = hiltViewModel()) {
             subtitle = if (state.status == CourseViewModel.CoursesStatus.Ready && count > 0)
                 "$count curso${if (count == 1) "" else "s"} · ${state.courses.first().semester}" else null
         )
+        if (!state.isProfessor && state.status == CourseViewModel.CoursesStatus.Ready) {
+            androidx.compose.material3.Button(
+                onClick = { viewModel.openEnrollment() },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            ) { Text("Matricularme en un curso") }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val status = state.status) {
                 CourseViewModel.CoursesStatus.Loading -> LoadingState("Cargando cursos…")
@@ -69,7 +70,7 @@ fun StudentCourseScreen(viewModel: CourseViewModel = hiltViewModel()) {
                     MessageState(
                         title = "Sin cursos",
                         message = if (state.isProfessor) "No tienes cursos asignados este semestre."
-                        else "Aún no estás matriculado en ningún curso. La matrícula la registra la administración."
+                        else "Aún no estás matriculado en ningún curso. Usa el código o QR del docente."
                     )
                 } else {
                     // Una columna en teléfonos; dos o más en horizontal o tabletas.
@@ -81,7 +82,7 @@ fun StudentCourseScreen(viewModel: CourseViewModel = hiltViewModel()) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(state.courses, key = { it.course_catalog_id }, contentType = { "course" }) { course ->
-                            CourseCard(course, showProfessor = !state.isProfessor)
+                            CourseCard(course, showProfessor = !state.isProfessor) { viewModel.openEnrollment(course) }
                         }
                     }
                 }
@@ -91,7 +92,7 @@ fun StudentCourseScreen(viewModel: CourseViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun CourseCard(course: StudentEnrollment, showProfessor: Boolean) {
+private fun CourseCard(course: StudentEnrollment, showProfessor: Boolean, manage: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -134,6 +135,7 @@ private fun CourseCard(course: StudentEnrollment, showProfessor: Boolean) {
                     overflow = TextOverflow.Ellipsis
                 )
             } else {
+                androidx.compose.material3.OutlinedButton(onClick = manage) { Text("Inscripciones y QR") }
                 Text("Semestre ${course.semester}", style = MaterialTheme.typography.bodySmall, color = WallColors.Muted)
             }
         }

@@ -66,6 +66,22 @@ class PostDetailViewModel @Inject constructor(
         }
     }
 
+    fun manage(action: String) {
+        val current = _state.value as? DetailState.Found ?: return
+        if (!current.isMine) return
+        _state.value = DetailState.Loading
+        viewModelScope.launch {
+            try {
+                repository.managePost(current.post.id, action)
+                load()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.value = DetailState.Error("No se pudo confirmar el cambio. Vuelve a consultar el anuncio.")
+            }
+        }
+    }
+
     companion object {
         const val ARG_POST_ID = "postId"
     }

@@ -65,7 +65,8 @@ data class WallScreenState(
     val wall: WallUiState = WallUiState(),
     val filters: WallFilters = WallFilters(),
     val visibleItems: List<WallItem> = emptyList(),
-    val courseOptions: List<CourseOption> = emptyList()
+    val courseOptions: List<CourseOption> = emptyList(),
+    val archived: Boolean = false
 ) {
     /** Hay anuncios, pero ninguno coincide con la búsqueda o los filtros. */
     val noResults: Boolean get() = filters.isActive && visibleItems.isEmpty() && wall.items.isNotEmpty()
@@ -104,10 +105,21 @@ class WallViewModel @Inject constructor(
     private val _filters = MutableStateFlow(restoreFilters())
     val filters: StateFlow<WallFilters> = _filters.asStateFlow()
 
+    private val archiveMode = MutableStateFlow(false)
+    private val archiveFilters = MutableStateFlow(WallFilters())
+
+    fun toggleArchive() { archiveMode.value = !archiveMode.value }
+
     /** Filtrado en el ViewModel (no en la composición): se recalcula solo si cambian datos o filtros. */
-    val screen: StateFlow<WallScreenState> = combine(_uiState, _filters) { wall, filters ->
+    val screen: StateFlow<WallScreenState> = combine(_uiState, _filters, archiveFilters, archiveMode) { source, active, saved, mode ->
+        val archived = source.isProfessor && mode
+        val filters = if (archived) saved else active
+        val wall = if (!source.isProfessor) source else source.copy(items = source.items.filter {
+            ((it as? WallItem.Confirmed)?.post?.archived == true) == archived
+        })
         WallScreenState(
             wall = wall,
+            archived = archived,
             filters = filters,
             visibleItems = WallFilter.apply(wall.items, filters, wall.recipientNames),
             courseOptions = WallFilter.courseOptions(wall.items)
@@ -120,6 +132,8 @@ class WallViewModel @Inject constructor(
         viewModelScope.launch {
             activeUser.user.distinctUntilChangedBy { it?.id }.collectLatest { user ->
                 session = null
+                archiveMode.value = false
+                archiveFilters.value = WallFilters()
                 if (_uiState.value.userId != null && _uiState.value.userId != user?.id) updateFilters { WallFilters() }
                 // Nunca mostrar anuncios de la cuenta anterior.
                 _uiState.value = WallUiState(
@@ -147,6 +161,10 @@ class WallViewModel @Inject constructor(
     fun clearFilters() = updateFilters { WallFilters() }
 
     private fun updateFilters(change: (WallFilters) -> WallFilters) {
+        if (archiveMode.value) {
+            archiveFilters.value = change(archiveFilters.value)
+            return
+        }
         val next = change(_filters.value)
         _filters.value = next
         savedStateHandle[KEY_QUERY] = next.query

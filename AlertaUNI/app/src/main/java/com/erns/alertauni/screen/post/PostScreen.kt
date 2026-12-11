@@ -92,6 +92,8 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun PostScreen(
+    joinedCourse: String? = null,
+    onJoinedHandled: () -> Unit = {},
     onOpenDetail: (Long) -> Unit,
     onOpenComments: (Long) -> Unit,
     snackbarHostState: SnackbarHostState,
@@ -99,6 +101,14 @@ fun PostScreen(
 ) {
     val wallViewModel: WallViewModel = hiltViewModel()
     val postViewModel: PostViewModel = hiltViewModel()
+    LaunchedEffect(joinedCourse) {
+        if (joinedCourse != null) {
+            wallViewModel.clearFilters()
+            wallViewModel.onCourseSelected(joinedCourse)
+            wallViewModel.retry()
+            onJoinedHandled()
+        }
+    }
     val screen by wallViewModel.screen.collectAsState()
     val catalogCourses by postViewModel.catalogCourses.collectAsState()
     val scope = rememberCoroutineScope()
@@ -175,6 +185,7 @@ fun PostScreen(
             onCourseSelected = wallViewModel::onCourseSelected,
             onClearFilters = wallViewModel::clearFilters,
             onRetry = wallViewModel::retry,
+            onToggleArchive = wallViewModel::toggleArchive,
             onOpenDetail = onOpenDetail,
             onOpenComments = onOpenComments
         )
@@ -191,7 +202,8 @@ class WallActions(
     val onClearFilters: () -> Unit,
     val onRetry: () -> Unit,
     val onOpenDetail: (Long) -> Unit,
-    val onOpenComments: (Long) -> Unit
+    val onOpenComments: (Long) -> Unit,
+    val onToggleArchive: () -> Unit = {}
 )
 
 @Composable
@@ -199,7 +211,7 @@ fun WallContent(screen: WallScreenState, actions: WallActions) {
     val wall = screen.wall
     Column(Modifier.fillMaxSize().background(WallColors.Background)) {
         AppTopBar(
-            title = if (wall.isProfessor) "Anuncios de mis cursos" else "Anuncios",
+            title = if (screen.archived) "Archivados" else if (wall.isProfessor) "Anuncios de mis cursos" else "Anuncios",
             subtitle = (if (wall.isProfessor) "Docente" else "Estudiante") + " · " + when (wall.status) {
                 is WallStatus.Error -> "Sin sincronizar"
                 WallStatus.Loading -> "Cargando…"
@@ -208,6 +220,9 @@ fun WallContent(screen: WallScreenState, actions: WallActions) {
             subtitleColor = if (wall.live == LiveStatus.LIVE) MyPrimaryForegroundColor
             else MyPrimaryForegroundColor.copy(alpha = 0.75f)
         )
+        if (wall.isProfessor) TextButton(onClick = actions.onToggleArchive) {
+            Text(if (screen.archived) "Volver al muro activo" else "Ver archivados")
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val status = wall.status
             when {
@@ -219,8 +234,8 @@ fun WallContent(screen: WallScreenState, actions: WallActions) {
                     onAction = actions.onRetry
                 )
                 wall.isEmpty -> MessageState(
-                    title = "Sin anuncios",
-                    message = if (wall.isProfessor) "Aún no hay anuncios en tus cursos. Usa «Crear anuncio» para publicar el primero."
+                    title = if (screen.archived) "Sin archivados" else "Sin anuncios",
+                    message = if (screen.archived) "Aquí aparecerán los anuncios que archives." else if (wall.isProfessor) "Aún no hay anuncios en tus cursos. Usa «Crear anuncio» para publicar el primero."
                     else "Aún no hay anuncios en tus cursos. Aparecerán aquí automáticamente."
                 )
                 else -> WallGrid(screen, actions)

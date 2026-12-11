@@ -58,6 +58,7 @@ object WallMerger {
         val updated = existing.copy(
             title = record.title,
             content = record.content,
+            archived = record.archived,
             allowComments = record.allow_comments,
             countComments = count
         )
@@ -76,6 +77,7 @@ object WallMerger {
         courseName = null,
         title = record.title,
         content = record.content,
+        archived = record.archived,
         allowComments = record.allow_comments,
         countComments = record.comment_count,
         isPrivate = record.is_private,

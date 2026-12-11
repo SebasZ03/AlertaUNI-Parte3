@@ -103,3 +103,11 @@ El 11 de diciembre se desplegó `service-fcm-dispatcher` y se activó `alertauni
 FCM aceptó 25 envíos según las respuestas HTTP. En Small Phone con docente1 se registraron los 13 eventos esperados (7 a 19), públicos y privados. Algunos llegaron tras reconectar la red del emulador. Al tocar «Examen» con el proceso cerrado se abrió el detalle correcto con la sesión guardada. No se verificó la visualización en otro dispositivo ni la navegación tras volver a introducir credenciales.
 
 La migración `202612110001_preserve_fcm_deliveries.sql` evita eliminar comprobantes al registrar de nuevo la misma instalación y cuenta. Antes de aplicarla se perdieron cuatro comprobantes. Después del cambio se conservaron los 16 existentes al reiniciar y se terminó con 21 comprobantes, sin eventos pendientes ni reintentos. No se reenviaron los avisos cuyos comprobantes faltaban.
+
+## Fase 6 · Matrícula y gestión del muro
+
+Se verificó en Supabase el rechazo a usuarios sin el rol correspondiente, la rotación del código, la confirmación con inscripciones cerradas y el reintento de una matrícula. En 1704252-2026B-A se matriculó temporalmente a estudiante3, se comprobó que solo recibiera anuncios públicos del curso y se retiró esa matrícula. El curso quedó cerrado con sus dos matrículas iniciales.
+
+En Android, docente1 abrió y cerró las inscripciones y mostró el QR. Estudiante1 ingresó el código y abrió el muro filtrado desde el aviso de matrícula existente. La prueba CourseQrTest decodificó la imagen generada con ZXing. Queda por verificar el enfoque y la lectura de una proyección con una cámara física.
+
+Se ejecutaron 42 pruebas JVM y cuatro instrumentadas, incluidas las de selección de privacidad, cambio de curso, búsqueda de destinatario y revisión previa. En el anuncio 22 se rechazó el archivado por un alumno, se archivó como docente, se bloqueó el envío de comentarios y se restauró el estado original con los mismos comentarios.

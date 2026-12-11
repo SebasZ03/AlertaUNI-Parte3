@@ -1,9 +1,12 @@
 package com.erns.alertauni.screen.course
 
 import android.util.Log
+import com.erns.alertauni.data.model.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.erns.alertauni.data.model.StudentEnrollment
 import com.erns.alertauni.data.repository.StudentRepository
 import com.erns.alertauni.data.session.ActiveUserSource
 import com.erns.alertauni.security.SessionUser
@@ -21,7 +24,7 @@ import javax.inject.Inject
  * Cursos del usuario actual según `service-student-enrollment`.
  *
  * El servidor (RLS) devuelve al estudiante solo sus matrículas y al docente sus cursos
- * asignados. La matrícula es administrativa: esta pantalla solo lista, no registra.
+ * asignados.
  */
 @HiltViewModel
 class CourseViewModel @Inject constructor(
@@ -49,9 +52,14 @@ class CourseViewModel @Inject constructor(
 
     private val retryRequests = Channel<Unit>(Channel.CONFLATED)
 
+    private val panel = MutableStateFlow<Enrollment?>(null)
+    val enrollment = panel.asStateFlow()
+    private var task: Job? = null
+
     init {
         viewModelScope.launch {
             activeUser.user.distinctUntilChangedBy { it?.id }.collectLatest { user ->
+                dismissEnrollment()
                 // Nunca conservar cursos de la cuenta anterior.
                 _uiState.value = CoursesUiState(
                     userName = user?.name.orEmpty(),
@@ -82,6 +90,73 @@ class CourseViewModel @Inject constructor(
                     status = CoursesStatus.Error("No se pudieron cargar los cursos. Revisa tu conexión.")
                 )
             }
+    }
+
+    data class Enrollment(
+        val teaching: StudentEnrollment? = null,
+        val invite: CourseInvite? = null,
+        val roster: List<StudentEntity>? = null,
+        val code: String = "",
+        val found: StudentEnrollment? = null,
+        val complete: Boolean = false,
+        val busy: Boolean = false,
+        val error: String? = null
+    )
+    fun dismissEnrollment() {
+        task?.cancel()
+        panel.value = null
+    }
+
+    fun openEnrollment(course: StudentEnrollment? = null) {
+        panel.value = Enrollment(teaching = course)
+        if (course != null) manage("read")
+    }
+
+    fun editCode(raw: String) {
+        val code = raw.trim().uppercase()
+        panel.value = if (code.matches(Regex("[A-Z0-9]{0,6}"))) Enrollment(code = code)
+            else Enrollment(error = "Usa un código de seis letras o números.")
+    }
+
+    private fun runAction(action: suspend (Enrollment) -> Enrollment) {
+        val current = panel.value ?: return
+        if (current.busy) return
+        panel.value = current.copy(busy = true, error = null)
+        task = viewModelScope.launch {
+            val next = try {
+                action(current.copy(error = null))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is BackendException && (e.httpStatusCode == 404 || e.errorData.code == "INVALID_CODE"))
+                    Enrollment(code = current.code, error = "El código no existe o las inscripciones están cerradas.")
+                else current.copy(error = "No se pudo completar. Revisa tu conexión y vuelve a intentarlo.")
+            }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            panel.value = next
+        }
+    }
+
+    fun manage(action: String) = runAction { state ->
+        val id = requireNotNull(state.teaching).course_catalog_id
+        if (action == "roster") {
+            state.copy(roster = studentRepository.courseStudent(CourseCatalogRequest(id)).getOrThrow())
+        } else {
+            val invite = studentRepository.invite(id, action)
+            state.copy(invite = invite, roster = null)
+        }
+    }
+
+    fun find() = runAction { state ->
+        val course = studentRepository.findCourse(ClassCodeRequest(state.code)).getOrThrow()
+        state.copy(found = course, complete = course.enrolled)
+    }
+
+    fun enroll() = runAction { state ->
+        val course = requireNotNull(state.found)
+        val result = studentRepository.courseEnroll(CourseEnrollRequest(course.course_catalog_id, state.code)).getOrThrow()
+        retry()
+        state.copy(found = course.copy(enrolled = result.already), complete = true)
     }
 
     private companion object {

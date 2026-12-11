@@ -14,5 +14,6 @@ data class StudentEnrollment(
     @SerialName("group_type") val groupType: String,
     @SerialName("firstname") val firstname: String,
     @SerialName("surname") val surname: String,
-    @SerialName("email") val email: String
+    @SerialName("email") val email: String,
+    val enrolled: Boolean = false
 )

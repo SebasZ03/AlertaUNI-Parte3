@@ -99,9 +99,30 @@ se resuelve con `service-course-student`, con una consulta por curso. Tocar la t
 abre el detalle; el botón de comentarios abre la ruta `comment/{postId}` del integrante 3.
 El muro nunca descarga conversaciones.
 
-**Cursos.** `StudentCourseScreen` lista los cursos de `service-student-enrollment`: las
-matrículas reales del estudiante o los cursos asignados al docente. La matrícula es
-administrativa, así que el diálogo de búsqueda e inscripción por código está desactivado.
+**Matrícula en cursos.** El docente entra en Cursos → Inscripciones y QR → Abrir
+inscripciones. Puede proyectar el QR y el código de seis caracteres, consultar la
+lista de estudiantes, invalidar el código anterior o cerrar la inscripción. Al
+reabrir se conserva el código hasta que el docente lo regenere.
+
+El estudiante entra en Cursos → Matricularme en un curso. Puede escribir el código
+o escanear el QR con permiso de cámara. Ambos métodos requieren conexión. La vista
+previa muestra el curso, grupo, semestre y docente. La confirmación comprueba de
+nuevo el código y la identidad de la sesión. Una matrícula existente permite ir
+directamente al muro filtrado. El QR solo contiene el código.
+
+**Gestión de anuncios.** El docente selecciona Público o Privado, busca al
+destinatario por nombre o código si corresponde, revisa los datos y pulsa Publicar.
+Cerrar el formulario conserva el borrador. Desde el detalle del anuncio propio
+puede cerrar o reabrir comentarios y archivar o restaurar el anuncio. El archivo
+tiene filtros independientes y solo organiza la vista del docente. Los alumnos
+autorizados mantienen el acceso y la conversación anterior.
+
+**Despliegue de la fase 6.** Para una instalación nueva, aplicar las migraciones de
+[Supabase](Backend/supabase/migrations) en orden y desplegar las funciones. Al
+actualizar desde la fase 5 se añaden `202612110002_enrollment.sql` y
+`202612110003_post_management.sql` y se actualizan `service-find-course-catalog`,
+`service-course-enroll` y `service-posts`. Los PIN se guardan en una tabla privada
+para impedir su lectura desde las vistas del catálogo.
 
 **Carga y actualización automática** (`WallViewModel`):
 

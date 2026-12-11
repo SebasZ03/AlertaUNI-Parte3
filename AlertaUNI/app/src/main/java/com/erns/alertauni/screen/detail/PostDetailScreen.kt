@@ -88,7 +88,7 @@ fun PostDetailScreen(
                 is PostDetailViewModel.DetailState.Error -> MessageState(
                     "No se pudo cargar el anuncio", s.message, actionLabel = "Reintentar", onAction = viewModel::load
                 )
-                is PostDetailViewModel.DetailState.Found -> PostDetailContent(s, onOpenComments)
+                is PostDetailViewModel.DetailState.Found -> PostDetailContent(s, onOpenComments, viewModel::manage)
             }
         }
     }
@@ -99,12 +99,12 @@ fun PostDetailScreen(
  * para conservar una longitud de línea legible.
  */
 @Composable
-private fun PostDetailContent(state: PostDetailViewModel.DetailState.Found, onOpenComments: (Long) -> Unit) {
+private fun PostDetailContent(state: PostDetailViewModel.DetailState.Found, onOpenComments: (Long) -> Unit, manage: (String) -> Unit) {
     val post = state.post
     val visibility = when {
         !post.isPrivate -> "Público · todo el curso"
         state.isForMe -> "Privado · dirigido a ti"
-        state.isMine -> "Privado · enviado a un estudiante"
+        state.isMine -> "Privado · para " + (post.recipientName ?: "un estudiante")
         else -> "Privado"
     }
     val date = remember(post.date) { WallFormat.fullDate(WallMerger.publishedInstant(post)) }
@@ -148,6 +148,23 @@ private fun PostDetailContent(state: PostDetailViewModel.DetailState.Found, onOp
                 }
                 Spacer(Modifier.height(4.dp))
                 CommentsAction(post, onOpenComments)
+                if (state.isMine) {
+                    val confirm = remember { androidx.compose.runtime.mutableStateOf(false) }
+                    HorizontalDivider()
+                    androidx.compose.material3.TextButton({
+                        manage(if (post.allowComments) "close" else "open")
+                    }) { Text(if (post.allowComments) "Desactivar comentarios" else "Activar comentarios") }
+                    androidx.compose.material3.OutlinedButton({
+                        if (post.archived) manage("restore") else confirm.value = true
+                    }) { Text(if (post.archived) "Restaurar al muro" else "Archivar anuncio") }
+                    if (confirm.value) androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { confirm.value = false },
+                        title = { Text("¿Archivar anuncio?") },
+                        text = { Text("Se moverá a tus archivados. Los estudiantes conservarán el acceso y los comentarios.") },
+                        confirmButton = { Button({ confirm.value = false; manage("archive") }) { Text("Archivar") } },
+                        dismissButton = { androidx.compose.material3.TextButton({ confirm.value = false }) { Text("Cancelar") } }
+                    )
+                }
             }
         }
     }

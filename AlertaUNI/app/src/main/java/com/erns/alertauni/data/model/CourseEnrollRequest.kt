@@ -5,5 +5,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CourseEnrollRequest(
-    @SerialName("course_catalog_id") val courseCatalogId: String
+    @SerialName("course_catalog_id") val courseCatalogId: String,
+    @SerialName("class_code") val classCode: String
 )

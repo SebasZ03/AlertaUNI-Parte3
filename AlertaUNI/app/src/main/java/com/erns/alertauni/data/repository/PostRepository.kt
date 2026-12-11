@@ -6,6 +6,7 @@ import com.erns.alertauni.data.model.PostAddResponse
 import com.erns.alertauni.data.model.PostRequest
 
 interface PostRepository {
+    suspend fun managePost(id: Long, action: String)
     suspend fun sendPost(postRequest: PostRequest): Result<PostAddResponse>
     /** Snapshot autorizado del muro. Una lista vacía es un resultado válido, no un error. */
     suspend fun getPosts(): Result<List<PostEntity>>

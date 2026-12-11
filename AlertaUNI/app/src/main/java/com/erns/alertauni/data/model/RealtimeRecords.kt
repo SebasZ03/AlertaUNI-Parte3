@@ -15,7 +15,8 @@ data class PostChangeRecord(
     val receiver_private: String? = null,
     val allow_comments: Boolean,
     val created_at: String,
-    val comment_count: Int = 0
+    val comment_count: Int = 0,
+    val archived: Boolean = false
 )
 
 /** Raw public.comment row; resolve author presentation with GET_COMMENT_DETAIL. */

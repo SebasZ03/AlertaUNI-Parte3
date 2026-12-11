@@ -44,6 +44,7 @@ import com.erns.alertauni.screen.common.AppTopBar
 @Composable
 fun PostCommentScreen(
     postId: String? = null,
+    allowComments: Boolean = true,
     viewModel: PostCommentViewModel = hiltViewModel(),
 ) {
     val comments = viewModel.comments.collectAsState()
@@ -70,6 +71,7 @@ fun PostCommentScreen(
         "Comentarios",
         comments.value,
         onClickAddComment,
+        allowComments = allowComments,
         uiState = uiState.value,
         onRetry = viewModel::retry
     )
@@ -83,6 +85,7 @@ fun CommentScreenLayout(
     comments: List<CommentEntity>,
     onClickAddComment: (String) -> Unit,
     uiState: PostCommentViewModel.UiState = PostCommentViewModel.UiState(),
+    allowComments: Boolean = true,
     onRetry: () -> Unit = {}
 ) {
     val inputText = remember { mutableStateOf("") }
@@ -142,8 +145,9 @@ fun CommentScreenLayout(
             )
         }
 
-        // Input area
-        Row(
+        if (!allowComments) {
+            Text("Comentarios cerrados por el docente", modifier = Modifier.padding(16.dp))
+        } else Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),

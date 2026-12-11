@@ -81,6 +81,7 @@ class FakeRealtime : PostRealtimeSource {
 }
 
 class FakePostRepository : PostRepository {
+    override suspend fun managePost(id: Long, action: String) = error("Not used")
     var snapshot: Result<List<PostEntity>> = Result.success(emptyList())
     /** Si no es nulo, getPosts espera a que se complete (para simular eventos concurrentes). */
     var gate: CompletableDeferred<Unit>? = null
@@ -108,6 +109,7 @@ class FakePostRepository : PostRepository {
 }
 
 class FakeStudentRepository : StudentRepository {
+    override suspend fun invite(course: String, action: String): com.erns.alertauni.data.model.CourseInvite = error("Not used")
     var enrollment: Result<List<StudentEnrollment>> = Result.success(emptyList())
     val students = mutableMapOf<String, List<StudentEntity>>()
     var enrollmentCalls = 0
