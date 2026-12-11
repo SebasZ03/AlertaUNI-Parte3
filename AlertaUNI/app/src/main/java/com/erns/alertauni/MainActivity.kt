@@ -1,4 +1,5 @@
 package com.erns.alertauni
+
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,7 +17,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) offerPostDestination(intent)
         enableEdgeToEdge()
-        setContent { AlertaUNITheme { MainAppNavigation() } }
+        setContent {
+            AlertaUNITheme {
+                MainAppNavigation(onPostDestinationConsumed = ::clearPostDestinationIntent)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -25,8 +30,12 @@ class MainActivity : ComponentActivity() {
         offerPostDestination(intent)
     }
 
-    /** Apertura por `post_id` desde una notificación (el integrante 4 arma el Intent). */
     private fun offerPostDestination(intent: Intent?) {
         PendingPostDestination.offerRaw(intent?.extras?.get(NotificationContract.EXTRA_POST_ID))
+    }
+
+    private fun clearPostDestinationIntent() {
+        intent.removeExtra(NotificationContract.EXTRA_POST_ID)
+        intent.removeExtra(NotificationContract.EXTRA_EVENT_ID)
     }
 }

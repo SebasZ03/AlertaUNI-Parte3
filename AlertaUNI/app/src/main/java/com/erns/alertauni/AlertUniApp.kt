@@ -2,6 +2,7 @@ package com.erns.alertauni
 
 import android.app.Application
 import android.util.Log
+import com.erns.alertauni.services.FcmDeviceRegistration
 import dagger.hilt.android.HiltAndroidApp
 import com.erns.alertauni.services.NotificationContract
 import androidx.work.Configuration
@@ -23,6 +24,8 @@ class AlertUniApp : Application(), Configuration.Provider {
     @Inject
     lateinit var pendingPostRecovery: PendingPostRecovery
 
+    @Inject lateinit var fcmDeviceRegistration: FcmDeviceRegistration
+
     private val applicationScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO
     )
@@ -36,6 +39,7 @@ class AlertUniApp : Application(), Configuration.Provider {
         super.onCreate()
 
         NotificationContract.ensureChannel(this)
+        fcmDeviceRegistration.start()
 
         // Recuperar operaciones pendientes de ejecuciones anteriores.
         applicationScope.launch {
@@ -53,4 +57,5 @@ class AlertUniApp : Application(), Configuration.Provider {
         }
     }
 }
+
 

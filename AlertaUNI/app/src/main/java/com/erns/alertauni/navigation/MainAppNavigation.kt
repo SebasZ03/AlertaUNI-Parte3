@@ -34,10 +34,14 @@ import com.erns.alertauni.screen.post.PostCommentScreen
 import com.erns.alertauni.screen.post.PostScreen
 import com.erns.alertauni.screen.detail.PostDetailScreen
 import com.erns.alertauni.screen.detail.PostDetailViewModel
+import com.erns.alertauni.services.NotificationPermissionPrompt
 
 
 @Composable
-fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()) {
+fun MainAppNavigation(
+    onPostDestinationConsumed: () -> Unit = {},
+    viewModel: RootSessionViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+) {
     val state by viewModel.state.collectAsState()
     when (val current = state) {
         com.erns.alertauni.security.SharedSessionState.Checking -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -45,6 +49,7 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
         }
         is com.erns.alertauni.security.SharedSessionState.Authorized -> key(current.user.id) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                NotificationPermissionPrompt()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(current.user.email, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                     val context = androidx.compose.ui.platform.LocalContext.current
@@ -52,7 +57,12 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
                         viewModel.signOut { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
                     }) { Text("Cerrar sesión") }
                 }
-                Box(Modifier.weight(1f)) { MainMenuScreen(current.user.role) }
+                Box(Modifier.weight(1f)) {
+                    MainMenuScreen(
+                        userType = current.user.role,
+                        onPostDestinationConsumed = onPostDestinationConsumed
+                    )
+                }
             }
         }
         else -> LoginScreen()
@@ -60,7 +70,10 @@ fun MainAppNavigation(viewModel: RootSessionViewModel = androidx.hilt.navigation
 }
 
 @Composable
-fun MainMenuScreen(userType: String) {
+fun MainMenuScreen(
+    userType: String,
+    onPostDestinationConsumed: () -> Unit = {}
+) {
     val items = mutableListOf<RouteMainMenu>()
     val fabAction = remember { mutableStateOf<() -> Unit>({}) }
     val navController = rememberNavController()
@@ -90,10 +103,12 @@ fun MainMenuScreen(userType: String) {
     // autorizada, así que un destino recibido sin sesión espera aquí hasta el login.
     // LaunchedEffect con clave = ID: navega una sola vez por destino, no en cada recomposición.
     val pendingPostId by PendingPostDestination.postId.collectAsState()
-    LaunchedEffect(pendingPostId) {
+    LaunchedEffect(pendingPostId, currentBackStackEntry.value) {
         val postId = pendingPostId ?: return@LaunchedEffect
-        PendingPostDestination.consume(postId)
+        if (currentBackStackEntry.value == null) return@LaunchedEffect
         navController.navigate(RouteScreen.PostDetail.route + "/$postId") { launchSingleTop = true }
+        PendingPostDestination.consume(postId)
+        onPostDestinationConsumed()
     }
 
     Scaffold(
@@ -168,7 +183,6 @@ fun MainMenuScreen(userType: String) {
             ) {
                 PostCommentScreen()
             }
-
             composable(RouteMainMenu.Courses.route) {
                 StudentCourseScreen()
             }
