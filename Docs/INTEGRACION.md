@@ -83,3 +83,9 @@ Cada fila requiere evidencia funcional con el APK integrado. Registrar dispositi
 ## Cierre
 
 Comprobar las cuentas de evaluación mediante `Backend/tests/check_remote_accounts.py` con entrada oculta. Acordar el despliegue del emisor y la activación del trabajo programado con el administrador. Tras completar los ensayos, revisar los cambios en GitHub, publicar la rama aprobada y adjuntar el APK correspondiente al mismo código junto con README y diagrama.
+
+## Fase 3 · Comentarios en tiempo real
+
+El 11 de diciembre se probó el privado 22 en Small Phone con docente1. La pregunta se envió desde Android y estudiante1 respondió por API. La respuesta apareció debajo, una sola vez y sin volver a abrir el hilo. A las 04:41:48 se registró únicamente `GET_COMMENT_DETAIL id=18` para esa inserción. Las consultas previas de la lista correspondieron a la apertura y las reconexiones. Al salir a las 04:42:08 se liberó el canal de comentarios y quedó el del muro.
+
+Se limitó la espera de suscripción, se añadió reintento y se recuperan los comentarios tras volver al canal. Se ordenan por instante e ID. Durante el envío se bloquea la edición para proteger el mensaje siguiente. El APK debug compiló correctamente. La prueba se limitó a un emulador y dos cuentas de prueba.

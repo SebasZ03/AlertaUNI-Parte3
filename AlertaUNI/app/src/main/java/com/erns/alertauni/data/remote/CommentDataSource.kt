@@ -25,6 +25,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -34,6 +37,7 @@ import javax.inject.Inject
 /** Live INSERT stream of public.comment for one post. Call [close] to release the channel. */
 class CommentRealtimeHandle(
     val events: Flow<CommentChangeRecord>,
+    val rejoined: Flow<Unit>,
     val close: () -> Unit
 )
 
@@ -86,13 +90,18 @@ class CommentDataSource@Inject constructor(
             filter("post_id", FilterOperator.EQ, postId)
         }
         try {
-            channel.subscribe(blockUntilSubscribed = true)
+            withTimeoutOrNull(12_000L) {
+                channel.subscribe(blockUntilSubscribed = true)
+                true
+            } ?: error("El canal de comentarios no respondió")
         } catch (e: Exception) {
             release(channel)
             throw e
         }
         return CommentRealtimeHandle(
             events = inserts.map { it.decodeRecord<CommentChangeRecord>() },
+            rejoined = channel.status.drop(1)
+                .filter { it == RealtimeChannel.Status.SUBSCRIBED }.map { Unit },
             close = { release(channel) }
         )
     }

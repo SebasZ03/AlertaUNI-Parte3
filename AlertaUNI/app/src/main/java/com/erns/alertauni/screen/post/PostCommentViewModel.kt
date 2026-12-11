@@ -16,6 +16,9 @@ import com.erns.alertauni.security.SharedSessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineStart
+import com.erns.alertauni.screen.wall.WallMerger
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -63,6 +66,7 @@ class PostCommentViewModel @Inject constructor(
 
     private var currentPostId: Long? = null
     private var sessionJob: Job? = null
+    private var sendJob: Job? = null
     private val mergeMutex = Mutex()
     /** Request kept across retries of the same text so the server stays idempotent. */
     private var pendingRequest: CommentRequest? = null
@@ -94,6 +98,8 @@ class PostCommentViewModel @Inject constructor(
                 .map { (it as? SharedSessionState.Authorized)?.user?.id }
                 .distinctUntilChanged()
                 .collectLatest { userId ->
+                    sendJob?.cancel()
+                    pendingRequest = null
                     _comments.value = emptyList()
                     if (userId == null) {
                         _uiState.update { it.copy(isLoading = false) }
@@ -115,6 +121,7 @@ class PostCommentViewModel @Inject constructor(
     /** Cancels the realtime job; its `finally` releases the channel. */
     fun stopRealtime() {
         Log.d("CommentsRealtime", "stopRealtime llamado")
+        sendJob?.cancel()
         sessionJob?.cancel()
         Log.d("CommentsRealtime", "Job cancelado")
         sessionJob = null
@@ -126,24 +133,45 @@ class PostCommentViewModel @Inject constructor(
     }
 
     private suspend fun runConversation(postId: Long) = coroutineScope {
-        // 1) Subscribe first and buffer events while the snapshot loads.
-        val handle = repository.openRealtime(postId).getOrNull()
-        try {
-            val buffer = Channel<CommentChangeRecord>(Channel.UNLIMITED)
-            if (handle != null) {
-                launch { handle.events.collect { buffer.trySend(it) } }
+        var firstAttempt = true
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val handle = repository.openRealtime(postId).getOrNull()
+            if (handle == null) {
+                if (firstAttempt) loadSnapshot(postId)
+                firstAttempt = false
+                delay(5_000)
+                continue
             }
-            // 2) Snapshot, merged by ID with anything already received.
-            repository.getComments(CommentDto(post_id = postId)).onSuccess { list ->
-                mergeMutex.withLock { _comments.update { merge(it, list) } }
-                _uiState.update { it.copy(isLoading = false, loadError = null) }
-            }.onFailure {
-                _uiState.update { s -> s.copy(isLoading = false, loadError = "No se pudieron cargar los comentarios") }
+            try {
+                coroutineScope {
+                    // Un marcador sin datos pide una sincronización tras recuperar el canal.
+                    val queue = Channel<CommentChangeRecord?>(Channel.UNLIMITED)
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        handle.events.collect { queue.send(it) }
+                    }
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        handle.rejoined.collect { queue.send(null) }
+                    }
+                    loadSnapshot(postId)
+                    for (event in queue) {
+                        if (event == null) loadSnapshot(postId) else handleEvent(event)
+                    }
+                }
+            } finally {
+                handle.close()
             }
-            // 3) Drain buffered and live events one by one.
-            for (event in buffer) handleEvent(event)
-        } finally {
-            handle?.close?.invoke()
+        }
+    }
+
+    private suspend fun loadSnapshot(postId: Long) {
+        Log.d(TAG, "GET_COMMENTS post=$postId")
+        repository.getComments(CommentDto(post_id = postId)).onSuccess { list ->
+            currentCoroutineContext().ensureActive()
+            mergeMutex.withLock { _comments.update { merge(it, list) } }
+            _uiState.update { it.copy(isLoading = false, loadError = null) }
+        }.onFailure {
+            _uiState.update { s -> s.copy(isLoading = false, loadError = "No se pudieron cargar los comentarios") }
         }
     }
 
@@ -157,11 +185,12 @@ class PostCommentViewModel @Inject constructor(
     private suspend fun mergeComment(commentId: Long, fallback: CommentReceipt? = null) {
         mergeMutex.withLock {
             if (_comments.value.any { it.id == commentId }) return
+            Log.d(TAG, "GET_COMMENT_DETAIL id=$commentId")
             repository.getCommentDetail(commentId).onSuccess { entity ->
                 if (entity.postId == currentPostId) _comments.update { merge(it, listOf(entity)) }
             }.onFailure {
                 Log.d(TAG, "Detail failed for $commentId: ${it.message}")
-                if (fallback != null) {
+                if (fallback != null && fallback.post_id == currentPostId) {
                     val me = (sessionRepository.state.value as? SharedSessionState.Authorized)?.user
                     val entity = CommentEntity(
                         id = fallback.comment_id, postId = fallback.post_id,
@@ -178,7 +207,7 @@ class PostCommentViewModel @Inject constructor(
     private fun merge(current: List<CommentEntity>, incoming: List<CommentEntity>): List<CommentEntity> =
         (current + incoming)
             .distinctBy { it.id }
-            .sortedWith(compareBy<CommentEntity>({ it.createdAt }, { it.id }))
+            .sortedWith(compareBy<CommentEntity>({ WallMerger.parseInstant(it.createdAt) ?: WallMerger.parseInstant(it.publishedDate) }, { it.id }))
 
     fun sendComment(comment: String, isPrivate: Boolean = false) {
         val text = comment.trim()
@@ -194,7 +223,7 @@ class PostCommentViewModel @Inject constructor(
         pendingRequest = request
         _uiState.update { it.copy(isSending = true, sendError = null) }
 
-        viewModelScope.launch {
+        sendJob = viewModelScope.launch {
             repository.sendComment(request).onSuccess { receipt ->
                 if (receipt.post_id == currentPostId) {
                     // Realtime may have delivered it already; merge is idempotent by ID.

@@ -152,6 +152,7 @@ fun CommentScreenLayout(
 
             TextField(
                 value = inputText.value,
+                readOnly = uiState.isSending,
                 onValueChange = { inputText.value = it },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,7 +175,7 @@ fun CommentScreenLayout(
 //                    Icon(Icons.Default.Face, contentDescription = "Emoji", tint = Color.Gray)
 //                },
                 trailingIcon = {
-                    IconButton(onClick = {
+                    IconButton(enabled = !uiState.isSending && inputText.value.isNotBlank(), onClick = {
                         if (inputText.value.isNotBlank() && !uiState.isSending) {
                             onClickAddComment(inputText.value)
                         }
@@ -182,7 +183,7 @@ fun CommentScreenLayout(
                         Icon(
                             Icons.AutoMirrored.Outlined.Send,
                             contentDescription = "Enviar",
-                            tint = Color.Gray,
+                            tint = if (uiState.isSending || inputText.value.isBlank()) Color.Gray else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.rotate(0f)
                         )
                     }
@@ -216,7 +217,7 @@ fun MessageBubble(message: CommentEntity) {
                 if (!message.isMine) {
                     Text(
                         text = message.authorName,
-                        color = Color.Red,
+                        color = MaterialTheme.colorScheme.primary,
                         fontSize = 12.sp
                     )
                 }
