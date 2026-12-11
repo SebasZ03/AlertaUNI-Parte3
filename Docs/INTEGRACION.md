@@ -14,7 +14,28 @@ La rama local `codex/integracion-parte3` parte de `main` en `ee7aa3b`. Se aplic�
 - Android con JDK 17. Compilación debug y 45 pruebas JVM aprobadas, incluida la prueba de ejemplo. Cubren cursos, detalle, filtros, fusión, estado del muro y deduplicación de notificaciones.
 - Backend. Pasaron 16 pruebas de HTTP, acceso al proceso de despacho y formato del resumen. No envían mensajes.
 - SQLite en memoria. La migración desde la tabla de notificaciones de v2 conservó un registro y produjo las columnas e índices de la versión 3 generada por Room.
-- Supabase compartido. Las consultas anónimas al muro y al perfil recibieron HTTP 401. Se autenticaron las dos cuentas de pruebas del integrante 1 y se consultaron perfiles, cursos y muros. El docente vio 2 cursos y 6 anuncios, el estudiante 4 cursos y 6 anuncios. Se cerraron las dos sesiones de prueba. No se publicaron datos.
+- Supabase compartido. Las consultas anónimas al muro y al perfil recibieron HTTP 401. Se autenticaron las dos cuentas de pruebas del integrante 1 y se consultaron perfiles, cursos y muros. El docente vio 2 cursos y 6 anuncios, el estudiante 4 cursos y 6 anuncios. Se cerraron las dos sesiones de prueba. En esa primera verificación solo se hicieron lecturas.
+
+## Fase 1 · Publicación y privacidad
+
+El 11 de diciembre de 2026 se probaron los servicios alojados del curso de prueba `1704252-2026B-A`. Los anuncios y dos comentarios permanecen como evidencia. Se cerraron las sesiones creadas por la prueba.
+
+| Cuenta | Relación | Público 13 | Privado 16 |
+|---|---|---|---|
+| docente1 | Autor | Visible | Visible |
+| estudiante1 | Matriculado y destinatario | Visible | Visible |
+| estudiante2 | Matriculado | Visible | Sin acceso |
+| estudiante3 | Sin matrícula en el curso | Sin acceso | Sin acceso |
+
+La matriz se comprobó en el muro, en el detalle por ID y mediante lectura directa con RLS. El docente obtuvo la lista correcta de matriculados. El servidor rechazó listar destinatarios y publicar como estudiante, elegir a un destinatario ajeno y reutilizar un UUID con otro título. Reenviar una solicitud idéntica devolvió el mismo ID y una sola tarjeta por usuario autorizado.
+
+El público tenía comentarios desactivados y rechazó los cuatro intentos. En el privado comentaron autor y destinatario. Los otros dos usuarios no pudieron comentar ni listar el hilo. También se rechazó que el compañero leyera por ID cada comentario privado.
+
+La prueba remota se repite con `python Backend/tests/check_publication.py --write-test-course`. Usa el CSV local excluido de Git y UUID estables. **Escribe en el proyecto compartido** y puede generar avisos al crear datos. No ejecutar como parte de la suite automática.
+
+En el emulador API 37, `PublicationTest` pasó tres pruebas Compose con datos simulados. Se verificó publicación pública sin comentarios, selección privada con cambio de curso y regreso a público sin destinatario residual. El formulario permite desplazarse, evita publicar mientras se procesa el envío y requiere un destinatario de la lista vigente. La consulta de destinatarios se inicia en modo privado y descarta respuestas atrasadas.
+
+También pasaron 45 pruebas JVM, 16 pruebas Node y 61 comprobaciones SQL en PostgreSQL 17 aislado, además de la prueba de publicación concurrente. Las pruebas Compose comprobaron los datos entregados al pulsar Publicar. Las escrituras reales se hicieron desde el cliente de pruebas HTTP. Queda comprobar el recorrido completo desde Android por Room y WorkManager hasta la aparición en otro dispositivo.
 
 ## Ensayo pendiente en orden de ejecución
 

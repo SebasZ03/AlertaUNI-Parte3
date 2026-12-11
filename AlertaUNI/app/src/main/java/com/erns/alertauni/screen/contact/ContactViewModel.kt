@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import javax.inject.Inject
 
 sealed interface PrivatePostState {
@@ -60,18 +62,17 @@ class ContactViewModel @Inject constructor(
 
     }
 
-    fun getStudentByCourse(courseCatalogRequest: CourseCatalogRequest) {
-        viewModelScope.launch {
-            _students.value = emptyList()
+    private var rosterJob: Job? = null
 
-            contactRepository.getStudentsByCourse(courseCatalogRequest)
-                .onSuccess {
-                    _students.value = it
-                }
-                .onFailure {
-                    _students.value = emptyList()
-                    Log.e(TAG, "Error obteniendo estudiantes", it)
-                }
+    fun getStudentByCourse(courseCatalogRequest: CourseCatalogRequest) {
+        rosterJob?.cancel()
+        _students.value = emptyList()
+        rosterJob = viewModelScope.launch {
+            val result = contactRepository.getStudentsByCourse(courseCatalogRequest)
+            if (!isActive) return@launch
+            result.onSuccess { rows ->
+                _students.value = rows.filter { it.course_catalog_id == courseCatalogRequest.courseCatalogId }
+            }.onFailure { Log.e(TAG, "Error obteniendo estudiantes", it) }
         }
     }
 

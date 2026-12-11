@@ -139,6 +139,7 @@ fun PostScreen(
         val students by contacts.students.collectAsState()
         val draft by postViewModel.draft.collectAsState()
         AddPostDialog(
+            submitting = state == PostViewModel.PostState.Loading,
             onDismiss = {
                 postViewModel.flushDraft()
                 showAddDialog.value = false

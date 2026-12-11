@@ -2,6 +2,9 @@ package com.erns.alertauni.screen.post
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +64,7 @@ import com.erns.alertauni.ui.theme.MySurfaceColor
 @Composable
 fun AddPostDialog(
     onDismiss: () -> Unit,
+    submitting: Boolean = false,
     // courseCatalogId, title, content, isPrivate, receiverPrivate, allowComments
     onClickNewPost: (String, String, String, Boolean, String?, Boolean) -> Unit,
     catalogCourses: List<CatalogCourseEntity>,
@@ -80,8 +84,10 @@ fun AddPostDialog(
     val isPrivate = remember { mutableStateOf(false) }
     val restoredDraftOwner = remember { mutableStateOf<String?>(null) }
 
-    val studentSelected = remember {
-        mutableStateOf<StudentEntity?>(null)
+    val receiverId = remember { mutableStateOf<String?>(null) }
+    val selectedCourse = courseCatalogSelected.value
+    val selectedStudent = students.firstOrNull {
+        it.course_catalog_id == selectedCourse?.id && it.student_id == receiverId.value
     }
 
     val expandedStudents = remember {
@@ -89,13 +95,14 @@ fun AddPostDialog(
     }
 
     fun notifyDraftChanged() {
+        restoredDraftOwner.value = draft?.ownerUserId
         onDraftChanged(
             courseCatalogSelected.value?.id ?: "",
             titlePost.value,
             contentPost.value,
             isPrivate.value,
             if (isPrivate.value) {
-                studentSelected.value?.student_id
+                receiverId.value
             } else {
                 null
             },
@@ -108,10 +115,9 @@ fun AddPostDialog(
         courseCatalogSelected.value = catalog
 
         // Limpiar el destinatario anterior.
-        studentSelected.value = null
+        receiverId.value = null
 
-        // Consultar estudiantes del nuevo curso.
-        onCourseSelected(catalog.id)
+        expandedStudents.value = false
 
         notifyDraftChanged()
     }
@@ -133,32 +139,17 @@ fun AddPostDialog(
                     it.id == draft.courseCatalogId
                 }
 
-            courseCatalogSelected.value?.let {
-                onCourseSelected(it.id)
-            }
-
+            receiverId.value = draft.receiverPrivate.takeIf { draft.isPrivate }
             restoredDraftOwner.value = draft.ownerUserId
         }
     }
 
-    LaunchedEffect(draft?.receiverPrivate, students) {
-
-        val receiverId = draft?.receiverPrivate
-
-        if (!receiverId.isNullOrBlank()) {
-            studentSelected.value =
-                students.firstOrNull {
-                    it.student_id == receiverId
-                }
-        }
+    LaunchedEffect(isPrivate.value, selectedCourse?.id) {
+        if (isPrivate.value && selectedCourse != null) onCourseSelected(selectedCourse.id)
     }
 
-    // Validación de Publicación
-    val selectedCourse = courseCatalogSelected.value
-    val selectedStudent = studentSelected.value
-
     val canPublish =
-        selectedCourse != null &&
+        !submitting && selectedCourse != null &&
                 titlePost.value.isNotBlank() &&
                 contentPost.value.isNotBlank() &&
                 titlePost.value.length <= 200 &&
@@ -193,6 +184,7 @@ fun AddPostDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -212,7 +204,7 @@ fun AddPostDialog(
                         selected = !isPrivate.value,
                         onClick = {
                             isPrivate.value = false
-                            studentSelected.value = null
+                            receiverId.value = null
                             notifyDraftChanged()
                         },
                         label = { Text("Público") }
@@ -260,7 +252,7 @@ fun AddPostDialog(
                         Box(modifier = Modifier.fillMaxWidth()) {
 
                             OutlinedTextField(
-                                value = studentSelected.value?.let {
+                                value = selectedStudent?.let {
                                     "${it.firstname} ${it.surname}"
                                 } ?: "",
                                 onValueChange = {},
@@ -285,6 +277,9 @@ fun AddPostDialog(
                                 modifier = Modifier.fillMaxWidth()
                             )
 
+                            Box(Modifier.matchParentSize().testTag("recipientPicker")
+                                .clickable(enabled = selectedCourseId != null) { expandedStudents.value = true })
+
                             DropdownMenu(
                                 expanded = expandedStudents.value,
                                 onDismissRequest = {
@@ -301,7 +296,7 @@ fun AddPostDialog(
                                             )
                                         },
                                         onClick = {
-                                            studentSelected.value = student
+                                            receiverId.value = student.student_id
                                             expandedStudents.value = false
                                             notifyDraftChanged()
                                         }
@@ -322,32 +317,6 @@ fun AddPostDialog(
                             }
                         }
                     }
-                    /*
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(60.dp)
-                    ) {
-                        items(catalogCourses.size) { index ->
-                            val courseCatalog = catalogCourses[index]
-                            Text(
-                                text = courseCatalog.courseName,
-                                fontSize = 16.sp,
-                                color = MyPrimaryColor,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 1.dp)
-                                    .background(if (courseCatalogSelected.value?.courseName == courseCatalog.courseName) MySelectedColor else MySecondaryColor)
-                                    .padding(12.dp)
-                                    .clickable {
-                                        onClickSelectCourse(
-                                            courseCatalog
-                                        )
-                                    }
-                            )
-                        }
-                    }
-                    */
                     Text(
                         text = "Título",
                         fontWeight = FontWeight.SemiBold,
@@ -364,7 +333,7 @@ fun AddPostDialog(
                             }
                         },
                         placeholder = { Text("Ej: Nueva tarea disponible") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("postTitle"),
                         // Aplicamos el shape directamente en el TextField, no en el background
                         shape = RoundedCornerShape(8.dp),
                         singleLine = true,
@@ -410,7 +379,7 @@ fun AddPostDialog(
                             }
                         },
                         placeholder = { Text("Escribe el contenido del anuncio...") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("postContent"),
                         // Aplicamos el shape directamente en el TextField, no en el background
                         shape = RoundedCornerShape(8.dp),
                         singleLine = false,
@@ -443,6 +412,7 @@ fun AddPostDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
+                        modifier = Modifier.testTag("allowComments"),
                         checked = allowComments.value,
                         onCheckedChange = {
                             allowComments.value = it
@@ -488,7 +458,7 @@ fun AddPostDialog(
                             contentPost.value.trim(),
                             isPrivate.value,
                             if (isPrivate.value) {
-                                studentSelected.value?.student_id
+                                receiverId.value
                             } else {
                                 null
                             },
@@ -550,7 +520,7 @@ fun SelectorListaCurso(
         // Superficie transparente invisible sobre el TextField para detectar el clic
         Box(
             modifier = Modifier
-                .matchParentSize()
+                .matchParentSize().testTag("coursePicker")
                 .clickable { expandido.value = true }
         )
 
