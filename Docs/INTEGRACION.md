@@ -89,3 +89,9 @@ Comprobar las cuentas de evaluación mediante `Backend/tests/check_remote_accoun
 El 11 de diciembre se probó el privado 22 en Small Phone con docente1. La pregunta se envió desde Android y estudiante1 respondió por API. La respuesta apareció debajo, una sola vez y sin volver a abrir el hilo. A las 04:41:48 se registró únicamente `GET_COMMENT_DETAIL id=18` para esa inserción. Las consultas previas de la lista correspondieron a la apertura y las reconexiones. Al salir a las 04:42:08 se liberó el canal de comentarios y quedó el del muro.
 
 Se limitó la espera de suscripción, se añadió reintento y se recuperan los comentarios tras volver al canal. Se ordenan por instante e ID. Durante el envío se bloquea la edición para proteger el mensaje siguiente. El APK debug compiló correctamente. La prueba se limitó a un emulador y dos cuentas de prueba.
+
+## Fase 4 · Borrador y envío sin red
+
+El 11 de diciembre, en Small Phone con docente1, se recuperó el borrador «Fase 4 sin red» del curso 1704252-2026B-A tras reiniciar la aplicación. Room conservó título y contenido sin crear pendientes. Se quitaron Wi-Fi y datos móviles y Android confirmó que no había red activa. Tras pulsar Publicar, el borrador desapareció y quedó una operación PENDING con cero intentos.
+
+Se envió la aplicación al fondo y se terminó su proceso con am kill. Al restaurar ambas redes, sin reabrir la interfaz, WorkManager recuperó el pendiente y finalizó con éxito. Room registró SENT con un intento e ID 23. El muro remoto devolvió exactamente un anuncio coincidente. Esta prueba no implica que Android ejecute trabajos tras Forzar detención.

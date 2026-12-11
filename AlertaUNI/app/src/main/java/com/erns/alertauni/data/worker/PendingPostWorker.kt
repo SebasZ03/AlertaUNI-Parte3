@@ -50,7 +50,10 @@ class PendingPostWorker @AssistedInject constructor(
 
         // Comprobar la sesión antes de realizar cualquier envío.
         try {
-            sessionRepository.retry()
+            // Si la sesión ya está autorizada, evitar otra consulta de perfil al reconectar.
+            if (sessionRepository.state.value !is com.erns.alertauni.security.SharedSessionState.Authorized) {
+                sessionRepository.retry()
+            }
             sessionRepository.requireOwner(ownerUserId)
         } catch (e: CancellationException) {
             throw e

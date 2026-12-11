@@ -18,11 +18,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-@OptIn(kotlinx.coroutines.FlowPreview::class)
 @HiltViewModel
 class PostViewModel @Inject constructor(
     private val repository: PostRepository,
@@ -88,28 +86,26 @@ class PostViewModel @Inject constructor(
             }
         }
 
-        // Guardado automático con retraso de 500 ms.
+        // StateFlow conserva el último cambio mientras Room termina la escritura anterior.
         viewModelScope.launch {
-            draftChanges
-                .debounce(500L)
-                .collectLatest { changedDraft ->
-                    if (changedDraft != null) {
-                        draftMutex.withLock {
-                            if (
-                                currentOwnerId == changedDraft.ownerUserId &&
-                                draftChanges.value == changedDraft
-                            ) {
-                                try {
-                                    postLocalRepository.saveDraft(changedDraft)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    Log.e(TAG, "Error al guardar el borrador", e)
-                                }
+            draftChanges.collect { changedDraft ->
+                if (changedDraft != null) {
+                    draftMutex.withLock {
+                        if (
+                            currentOwnerId == changedDraft.ownerUserId &&
+                            draftChanges.value == changedDraft
+                        ) {
+                            try {
+                                postLocalRepository.saveDraft(changedDraft)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Error al guardar el borrador", e)
                             }
                         }
                     }
                 }
+            }
         }
     }
 
