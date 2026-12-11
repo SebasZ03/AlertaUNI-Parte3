@@ -21,6 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -38,14 +42,21 @@ import com.erns.alertauni.screen.common.SearchBoxComponent
 
 @Composable
 fun PostCommentScreen(
+    postId: String? = null,
     viewModel: PostCommentViewModel = hiltViewModel(),
 ) {
     val comments = viewModel.comments.collectAsState()
-    val username = remember { mutableStateOf("") }
+    val uiState = viewModel.uiState.collectAsState()
+    val username = viewModel.username.collectAsState()
+    val effectivePostId = postId ?: viewModel.routePostId.orEmpty()
 
-    LaunchedEffect(Unit) {
-        viewModel.username.collect {
-            username.value = it
+    LaunchedEffect(effectivePostId) {
+        viewModel.setPostId(effectivePostId)
+    }
+    DisposableEffect(effectivePostId) {
+        onDispose {
+            Log.d("CommentsRealtime", "onDispose ejecutado para post $effectivePostId")
+            viewModel.stopRealtime()
         }
     }
 
@@ -57,7 +68,9 @@ fun PostCommentScreen(
         username.value,
         "Comentarios",
         comments.value,
-        onClickAddComment
+        onClickAddComment,
+        uiState = uiState.value,
+        onRetry = viewModel::retry
     )
 
 }
@@ -67,26 +80,65 @@ fun CommentScreenLayout(
     username: String,
     title: String,
     comments: List<CommentEntity>,
-    onClickAddComment: (String) -> Unit
+    onClickAddComment: (String) -> Unit,
+    uiState: PostCommentViewModel.UiState = PostCommentViewModel.UiState(),
+    onRetry: () -> Unit = {}
 ) {
     val inputText = remember { mutableStateOf("") }
+    LaunchedEffect(uiState.sentCount) {
+        if (uiState.sentCount > 0) inputText.value = ""
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
     ) {
         SearchBoxComponent(username, title)
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp)
-                .weight(1f),
-            reverseLayout = true // To show latest at bottom
-        ) {
-            items(comments.reversed()) { message ->
-                MessageBubble(message)
+        val listState = rememberLazyListState()
+        LaunchedEffect(comments.size) {
+            // Only follow new messages if the user is already at the bottom.
+            if (comments.isNotEmpty() && listState.firstVisibleItemIndex <= 1) {
+                listState.animateScrollToItem(0)
             }
-
+        }
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp),
+                reverseLayout = true // To show latest at bottom
+            ) {
+                items(comments.reversed(), key = { it.id }) { message ->
+                    MessageBubble(message)
+                }
+            }
+            when {
+                uiState.isLoading && comments.isEmpty() ->
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                uiState.loadError != null && comments.isEmpty() ->
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(uiState.loadError, color = Color.Gray)
+                        TextButton(onClick = onRetry) { Text("Reintentar") }
+                    }
+                !uiState.isLoading && comments.isEmpty() ->
+                    Text(
+                        "Aún no hay comentarios",
+                        color = Color.Gray,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+            }
+        }
+        if (uiState.sendError != null) {
+            Text(
+                uiState.sendError,
+                color = Color.Red,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
         }
 
         // Input area
@@ -122,9 +174,8 @@ fun CommentScreenLayout(
 //                },
                 trailingIcon = {
                     IconButton(onClick = {
-                        if (inputText.value.isNotBlank()) {
+                        if (inputText.value.isNotBlank() && !uiState.isSending) {
                             onClickAddComment(inputText.value)
-                            inputText.value = ""
                         }
                     }) {
                         Icon(

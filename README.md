@@ -188,3 +188,20 @@ muestra como aviso sobre la lista.
 
 Las pruebas con dos sesiones reales y Realtime alojado se hacen en dispositivo con las
 cuentas del integrante 2.
+## Comentarios (Integrante 3)
+
+**Flujo.** `PostCommentScreen` llama a `setPostId` en un `LaunchedEffect(postId)`. El ViewModel observa la sesión (`SharedSessionRepository`) y, por cada usuario autorizado, ejecuta la conversación en un único trabajo cancelable.
+
+**Orden de operaciones (sin pérdida de eventos).**
+1. Suscribir el canal Realtime a INSERT de `public.comment` filtrado por `post_id`; los eventos se guardan en un buffer.
+2. Cargar el snapshot con `service-comments` (una sola vez al entrar).
+3. Fusionar el snapshot por `comment_id` y vaciar el buffer.
+4. Cada evento (`CommentChangeRecord`) se resuelve con `service-comment-detail` solo si el comentario no está ya en la lista. No se recarga la conversación.
+
+**Envío.** Texto no vacío, máximo 5000 caracteres, sin doble pulsación mientras hay un envío en curso. El `request_id` UUID se conserva en reintentos del mismo texto. La respuesta `CommentReceipt` (ID remoto) se fusiona por ID con el evento propio, así que no hay duplicados ni ID 0. El contador `comment_count` lo actualiza el servidor; Android no lo toca.
+
+**Orden visual.** Por fecha de creación e ID; los nuevos quedan abajo. Solo se desplaza automáticamente si el usuario ya está al final.
+
+**Ciclo de vida.** `DisposableEffect(postId)` llama a `stopRealtime()` al salir o cambiar de anuncio; `onCleared()` también. Cancelar el trabajo ejecuta su `finally`, que hace `unsubscribe` y `removeChannel`. Cada canal tiene un nombre único, por lo que entrar y salir repetidamente no acumula canales. Si la sesión cambia o se cierra, la lista se vacía y se reinicia el trabajo. `stopRealtime()` también vacía la lista y el estado y descarta `postId` y `request_id` pendientes, así que el ViewModel no retiene datos de la conversación abandonada; los eventos en buffer no se fusionan tras la cancelación (`ensureActive()`). Al volver a entrar se carga un snapshot nuevo, que incluye los comentarios enviados mientras se estuvo fuera. Si se usa un websocket compartido, se desconecta cuando no quedan canales. Los logs de diagnóstico usan las etiquetas `CommentsRealtime` y `CommentRealtime`.
+
+**Limitaciones.** No hay cola offline ni push por comentario. Si Realtime no conecta, la pantalla muestra el snapshot sin actualizaciones en vivo hasta reabrirla. Girar la pantalla vacía y recarga la conversación. Un 404 en el detalle (sin acceso) se ignora sin consultas alternativas. Las pruebas con dos cuentas requieren el backend real y no se ejecutaron aquí.
