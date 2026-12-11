@@ -18,7 +18,7 @@ class PostWorkScheduler @Inject constructor(
     @ApplicationContext context: Context
 ) {
 
-    private val workManager = WorkManager.getInstance(context)
+    private val workManager by lazy { WorkManager.getInstance(context) }
 
     fun schedule(requestId: String, ownerUserId: String) {
 

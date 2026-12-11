@@ -1,3 +1,4 @@
+import { notificationSummary } from '../_shared/summary.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.8'
 import { workerEndpoint } from '../_shared/worker.ts'
 
@@ -156,7 +157,7 @@ async function sendToFcm(
   event: NotificationEvent,
   post: PostContent,
 ): Promise<SendResult> {
-  const summary = Array.from(post.content.replace(/\s+/g, ' ').trim()).slice(0, 160).join('')
+  const summary = notificationSummary(post.content)
   const response = await fetch(
     `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`,
     {

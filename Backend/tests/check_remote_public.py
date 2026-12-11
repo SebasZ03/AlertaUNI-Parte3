@@ -9,7 +9,7 @@ def main():
     config_file = Path(__file__).resolve().parents[2] / 'AlertaUNI/local.properties'
     config = dict(line.split('=', 1) for line in config_file.read_text(encoding='utf-8').splitlines()
                   if '=' in line and not line.lstrip().startswith('#'))
-    base = config['SUPABASE_URL'].rstrip('/')
+    base = config['SUPABASE_URL'].replace(r'\:', ':').rstrip('/')
     headers = {'apikey': config['SUPABASE_PUBLIC_KEY'], 'Content-Type': 'application/json'}
     checks = [
         ('Auth', '/auth/v1/settings', 'GET', None),

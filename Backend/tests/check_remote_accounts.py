@@ -16,7 +16,7 @@ def run_checks(accounts):
     config_file = Path(__file__).resolve().parents[2] / 'AlertaUNI/local.properties'
     props = dict(line.split('=', 1) for line in config_file.read_text(encoding='utf-8').splitlines()
                  if '=' in line and not line.lstrip().startswith('#'))
-    base = props['SUPABASE_URL'].rstrip('/')
+    base = props['SUPABASE_URL'].replace(r'\:', ':').rstrip('/')
     key = props['SUPABASE_PUBLIC_KEY']
 
     def request(path, body, token=None, expected=200):

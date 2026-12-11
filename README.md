@@ -1,35 +1,26 @@
 # AlertaUNI · Proyecto Integrador Parte 3
 
-Base del equipo a partir del commit inicial `0c0b7d4`. Android/Kotlin/Compose,
-Supabase Auth/PostgreSQL/Realtime/Edge Functions y Firebase Cloud Messaging.
+Aplicación Android para compartir anuncios de cursos y conversar sobre ellos. El docente puede publicar para el curso o elegir a un estudiante matriculado. Ambos perfiles pueden consultar el muro, abrir el detalle y comentar cuando el autor lo permite. El estudiante también puede consultar sus cursos.
 
-## Estado de esta entrega de base compartida
+## Versión integrada
 
-Preparados: migración SQL desde cero, roles administrados, RLS, vistas seguras,
-publicación idempotente, servicios base, sesión Android compartida, ingreso por
-correo/contraseña y opción Google. La base no usa un modo de demostración local.
+La aplicación combina Kotlin y Jetpack Compose con Supabase Auth, PostgreSQL, Realtime, Edge Functions y Firebase Cloud Messaging. Para instalar el APK en un dispositivo conectado, ejecuta desde la raíz del repositorio:
 
-El proyecto Supabase del equipo ya fue creado y preparado con las dos cuentas
-obligatorias. Las 18 Edge Functions están desplegadas; se verificó conectividad
-HTTPS, rechazo de acceso anónimo y registro público deshabilitado. La configuración
-pública del equipo se incluye en `AlertaUNI/config/backend.properties` y el archivo
-cliente Firebase real en `AlertaUNI/app/google-services.json`. Son configuración
-pública; las contraseñas y claves administrativas no se incluyen.
+```powershell
+adb install -r AlertaUNI/app/build/outputs/apk/debug/app-debug.apk
+```
 
-El usuario confirmó ingreso Android con ambos perfiles. También pasaron 16
-comprobaciones HTTPS autenticadas: roles, cursos, matrículas, muro y rechazos de
-operaciones no autorizadas. Las dos cuentas obligatorias conservan su curso original.
-Además se prepararon ocho cuentas para los integrantes 1–4 y los ocho cursos del
-semestre 2026-B: cada docente de prueba tiene dos cursos y cada estudiante cuatro.
-Las contraseñas no se guardan en el repositorio.
+Inicia sesión con una cuenta habilitada. Las cuentas de evaluación son `esuarezlo@unsa.edu.pe` (docente) y `esuarezlo@gmail.com` (estudiante). Las contraseñas se comparten en privado. Consulta el [registro de integración](Docs/INTEGRACION.md) antes de la demostración.
 
-Pendientes: pruebas completas multiusuario de anuncios/comentarios, Realtime y
-emisor/recepción FCM y activación del despacho. Los secretos y el
-programador ya están preparados; el job se mantiene inactivo hasta integrar al 4. Las pruebas SQL usan un PostgreSQL temporal
-con identidades sintéticas; no acreditan por sí solas esos recorridos alojados.
+## Publicación y envío sin conexión
 
-Los módulos de borradores/WorkManager, muros incrementales, comentarios en tiempo
-real y notificaciones todavía deben ser completados por sus responsables.
+Abre el botón de creación del muro docente, selecciona curso, escribe título y contenido y configura los comentarios. Para un anuncio privado selecciona también el destinatario. Al cerrar el formulario, vuelve a abrirlo con la misma cuenta para recuperar el borrador. Reconectar el dispositivo no publica borradores.
+
+Al pulsar Enviar, Room guarda la operación con un UUID. WorkManager requiere red y usa trabajo único por solicitud con reintento exponencial. El servidor deduplica por autor y UUID. La aplicación recupera operaciones interrumpidas al arrancar. El envío requiere la sesión del autor y Android puede diferirlo.
+
+## Notificaciones
+
+El cliente asocia la instalación a la sesión, solicita permiso en Android 13 o superior y procesa mensajes FCM. Al tocar el aviso, la aplicación resuelve el detalle por ID con la sesión actual. El servidor valida los destinatarios y prepara título y resumen en `service-fcm-dispatcher`. La entrega requiere configurar y desplegar el emisor y activar el programador según la [guía de configuración](Docs/CONFIGURACION.md). Verificarlo con dispositivos reales antes de la entrega.
 
 ## Guías
 
@@ -59,9 +50,7 @@ cd AlertaUNI
 ```
 
 El APK debug se genera en `AlertaUNI/app/build/outputs/apk/debug/app-debug.apk`.
-El archivo Firebase Android real ya está incluido y `processDebugGoogleServices`
-pasó. Esto no demuestra entrega push: todavía faltan el emisor y el módulo FCM.
-No presentar esta compilación como entrega final con notificaciones completas. Google requiere además `GOOGLE_WEB_CLIENT_ID` y su proveedor.
+Google requiere además `GOOGLE_WEB_CLIENT_ID` y su proveedor.
 La sesión se restaura con el SDK de Supabase; no se copian contraseñas ni tokens
 a las preferencias de perfil. Cerrar sesión requiere conexión para desasociar el
 dispositivo antes de cerrar la sesión del SDK.
@@ -75,7 +64,7 @@ PostgreSQL 18; para otra ruta define `PG_BIN`.
 ```powershell
 $env:PG_BIN = 'C:\Program Files\PostgreSQL\18\bin'
 python Backend/tests/run_security_tests.py
-node --test Backend/tests/http.test.mjs Backend/tests/worker.test.mjs
+node --test Backend/tests/*.test.mjs
 python Backend/tests/check_remote_public.py
 python Backend/tests/check_remote_accounts.py
 ```
@@ -133,7 +122,7 @@ administrativa, así que el diálogo de búsqueda e inscripción por código est
    del muro indica que no hay conexión en vivo.
 6. Orden: fecha remota descendente y, a igual fecha, `post_id` descendente.
 
-**Pendientes del integrante 1.** `PendingPostSource` (hoy `NoPendingPostSource`) entrega
+**Pendientes del integrante 1.** `PendingPostSource` (`RoomPendingPostSource`) entrega
 los pendientes por dueño. Se muestran con su fecha local como «aún no publicado» y
 desaparecen cuando llega el anuncio confirmado con el mismo `request_id`. Para conectar
 Room basta con cambiar el enlace en `data/di/WallModule.kt`.

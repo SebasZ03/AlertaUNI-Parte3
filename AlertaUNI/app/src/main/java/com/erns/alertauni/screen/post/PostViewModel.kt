@@ -4,18 +4,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.erns.alertauni.data.local.PostDraftEntity
-import com.erns.alertauni.data.model.BackendException
-import com.erns.alertauni.data.model.PostEntity
 import com.erns.alertauni.data.model.CatalogCourseEntity
-import com.erns.alertauni.data.model.PostRequest
 import com.erns.alertauni.data.repository.PostLocalRepository
 import com.erns.alertauni.data.repository.PostRepository
 import com.erns.alertauni.data.worker.PostWorkScheduler
-import com.erns.alertauni.domain.manager.DataStoreHelper
 import com.erns.alertauni.security.SharedSessionRepository
 import com.erns.alertauni.security.SharedSessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,11 +18,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 @HiltViewModel
 class PostViewModel @Inject constructor(
     private val repository: PostRepository,
@@ -58,7 +53,6 @@ class PostViewModel @Inject constructor(
     private var currentOwnerId: String? = null
 
     init {
-        getCourseCatalog()
         // Detectar la cuenta autorizada y recuperar su borrador.
         viewModelScope.launch {
             sessionRepository.state.collectLatest { state ->
@@ -71,12 +65,17 @@ class PostViewModel @Inject constructor(
                             draftChanges.value = null
                             _draft.value = null
 
-                            loadDraft(ownerId)
+                            _catalogCourses.value = emptyList()
+                            if (state.user.role == "PROFESSOR") {
+                                loadDraft(ownerId)
+                                getCourseCatalog(ownerId)
+                            }
                         }
                     }
 
                     else -> {
                         currentOwnerId = null
+                        _catalogCourses.value = emptyList()
                         draftChanges.value = null
                         _draft.value = null
                     }
@@ -288,10 +287,6 @@ class PostViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Se llama cuando cambia cualquier campo del formulario.
-     * Espera 500 ms sin cambios antes de guardar en Room.
-     */
     fun consumeResult() { _postState.value = PostState.Idle }
 
     fun flushDraft() {
@@ -311,10 +306,10 @@ class PostViewModel @Inject constructor(
         }
     }
 
-    private fun getCourseCatalog() {
+    private fun getCourseCatalog(ownerId: String) {
         viewModelScope.launch {
             repository.getCourseCatalog().onSuccess { courses ->
-                _catalogCourses.value = courses
+                if (currentOwnerId == ownerId) _catalogCourses.value = courses
             }.onFailure {
                 Log.d(TAG, "Error loading course catalog: ${it.message}")
             }

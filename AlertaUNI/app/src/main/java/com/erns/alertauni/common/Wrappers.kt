@@ -33,7 +33,7 @@ suspend inline fun <reified T : Any> Functions.safeInvoke(
     } catch (e: NotFoundRestException) {
         throw parseBackendException(e.error, 404)
     } catch (e: UnauthorizedRestException) {
-        throw parseBackendException(e.error, 500)
+        throw parseBackendException(e.error, 401)
     }
 
     return response
@@ -51,7 +51,7 @@ suspend inline fun Functions.safeInvoke(
     } catch (e: NotFoundRestException) {
         throw parseBackendException(e.error, 404)
     } catch (e: UnauthorizedRestException) {
-        throw parseBackendException(e.error, 500)
+        throw parseBackendException(e.error, 401)
     }
 
     return response
